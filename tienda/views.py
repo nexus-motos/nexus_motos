@@ -208,7 +208,7 @@ def api_dashboard_overview(request):
         )
         ingreso = float(agg['ingreso'] or 0)
         costo = float(agg['costo'] or 0)
-        util_neta = (ingreso - costo) / 1.18
+        util_neta = ingreso / 1.18 - costo  # el costo del kardex ya es sin IGV
         utilidades.append(round(util_neta, 2))
 
     # Más vendido por tipo (por mes)
@@ -334,7 +334,7 @@ def api_dashboard_filter(request):
     )
     ingreso_u = float(agg_util['ingreso'] or 0)
     costo_u = float(agg_util['costo'] or 0)
-    util = (ingreso_u - costo_u) / 1.18
+    util = ingreso_u / 1.18 - costo_u  # el costo del kardex ya es sin IGV
 
     # Top 8 artículos más vendidos (por det_salida_cantidad)
     det = TblDetSalida.objects.filter(
@@ -545,9 +545,8 @@ def consultar_dni(request):
         return JsonResponse({'success': False, 'error': 'DNI no proporcionado.'})
     
     try:
-        token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MjMwNiJ9.TImR0A9bKRmlLp6dNXh5lmQDf9zSvBoTPWQuiRFNLes'
         url = f"https://api.factiliza.com/v1/dni/info/{dni}"
-        headers = {'Authorization': f'Bearer {token}'}
+        headers = {'Authorization': f'Bearer {settings.FACTILIZA_TOKEN}'}
         response = requests.get(url, headers=headers)
         #print(response.text)
         if response.status_code == 200:
@@ -561,6 +560,37 @@ def consultar_dni(request):
             })
         else:
             return JsonResponse({'success': False, 'error': 'DNI no encontrado.'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+@require_GET
+@solo_personal
+def consultar_ruc(request):
+    ruc = (request.GET.get('ruc') or '').strip()
+    if not (ruc.isdigit() and len(ruc) == 11):
+        return JsonResponse({'success': False, 'error': 'Ingrese un RUC de 11 dígitos.'})
+
+    try:
+        url = f"https://api.factiliza.com/v1/ruc/info/{ruc}"
+        headers = {'Authorization': f'Bearer {settings.FACTILIZA_TOKEN}'}
+        response = requests.get(url, headers=headers, timeout=10)
+        if response.status_code == 200:
+            data = response.json().get('data') or {}
+            if not data.get('nombre_o_razon_social'):
+                return JsonResponse({'success': False, 'error': 'RUC no encontrado.'})
+            return JsonResponse({
+                'success': True,
+                'razon_social': data.get('nombre_o_razon_social'),
+                'departamento': data.get('departamento'),
+                'provincia': data.get('provincia'),
+                'distrito': data.get('distrito'),
+                'direccion': data.get('direccion'),
+                'estado': data.get('estado'),
+                'condicion': data.get('condicion'),
+            })
+        return JsonResponse({'success': False, 'error': 'RUC no encontrado.'})
+    except requests.RequestException:
+        return JsonResponse({'success': False, 'error': 'No se pudo conectar con el servicio de consulta. Intente nuevamente.'})
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)})
 
@@ -896,6 +926,10 @@ def editar_proveedor(request, prov_id):
     else:
         form = ProveedorForm(instance=proveedor)
 
+    # En edición no hay autocompletado: los datos de SUNAT se pueden corregir a mano
+    for campo in form.fields.values():
+        campo.widget.attrs.pop('readonly', None)
+
     context = {
         'breadcrumbs': [['Proveedores','/lista_proveedores/'],['Edición de proveedor','']],
         'menu_padre': 'compras',
@@ -943,6 +977,24 @@ def validar_serie(request):
         return JsonResponse({'existe': existe})
     except Exception as e:
         print(f'Error al consultar serie: {e}')
+
+def calcular_costo_neto(precio_con_igv, serv_log_con_igv, tasa, acond, igv_pct=Decimal('18')):
+    """Costo neto por unidad (sin IGV) de un producto de entrada.
+
+    costo_neto = precio sin IGV + serv. logisticos sin IGV + tasas + acondicionamiento
+    """
+    dos = Decimal('0.01')
+    factor = 1 + igv_pct / 100
+    precio_sin_igv = (Decimal(precio_con_igv) / factor).quantize(dos)
+    serv_log_sin_igv = (Decimal(serv_log_con_igv) / factor).quantize(dos)
+    gastos_sin_igv = serv_log_sin_igv + Decimal(tasa) + Decimal(acond)
+    return {
+        'precio_sin_igv': precio_sin_igv,
+        'serv_log_sin_igv': serv_log_sin_igv,
+        'gastos_sin_igv': gastos_sin_igv,
+        'costo_neto': precio_sin_igv + gastos_sin_igv,
+    }
+
 
 @transaction.atomic
 @solo_personal
@@ -1002,12 +1054,28 @@ def agregar_ingresos(request):
                         messages.error(request, f"La serie '{serie}' ya existe.")
                         return redirect("agregar_ingresos")
 
+                # Gastos adicionales por unidad (el sin IGV lo calcula el servidor)
+                serv_log_con_igv = Decimal(str(art.get("serv_log_con_igv") or 0))
+                tasa = Decimal(str(art.get("tasa") or 0))
+                acond = Decimal(str(art.get("acond") or 0))
+                if serv_log_con_igv < 0 or tasa < 0 or acond < 0:
+                    messages.error(request, "Los gastos adicionales no pueden ser negativos.")
+                    return redirect("agregar_ingresos")
+                costos = calcular_costo_neto(
+                    Decimal(str(art["precio"])), serv_log_con_igv, tasa, acond,
+                    Decimal(str(entrada_igv)),
+                )
+
                 detEntrada = TblDetEntrada.objects.create(
                     entrada=entrada,
                     prod_id=art["id"],
                     det_entrada_cantidad=art["cantidad"],
                     det_entrada_precio_costo=art["precio"],
-                    det_entrada_sub_total=art["subtotal"]
+                    det_entrada_sub_total=art["subtotal"],
+                    det_entrada_serv_log_not_con_igv=serv_log_con_igv,
+                    det_entrada_serv_log_not_sin_igv=costos['serv_log_sin_igv'],
+                    det_entrada_tasa_dere_esta=tasa,
+                    det_entrada_acond=acond,
                 )
 
                 for serie in series:
@@ -1024,7 +1092,7 @@ def agregar_ingresos(request):
                         'ENTRADA',
                         art["id"],
                         art["cantidad"],
-                        art["precio"],
+                        costos['costo_neto'],  # costo neto x und (sin IGV)
                         0  # cantidad_salida
                     ])
 
@@ -1069,9 +1137,37 @@ def agregar_ingresos(request):
 def detalle_ingreso(request, ingreso_id):
     try:
         entrada = get_object_or_404(TblEntrada, pk=ingreso_id)
-        detalles = TblDetEntrada.objects.filter(entrada=entrada).select_related('prod')
+        detalles = list(TblDetEntrada.objects.filter(entrada=entrada).select_related('prod'))
+
+        # Costo neto por unidad y resumen de costo real
+        igv_pct = Decimal(str(entrada.entrada_igv or 18))
+        valor_compra = gastos_con_igv = tasas_gastos = Decimal('0')
+        serv_log_igv = Decimal('0')
+        for d in detalles:
+            c = calcular_costo_neto(
+                d.det_entrada_precio_costo, d.det_entrada_serv_log_not_con_igv,
+                d.det_entrada_tasa_dere_esta, d.det_entrada_acond, igv_pct,
+            )
+            d.gastos_total = (d.det_entrada_serv_log_not_con_igv
+                              + d.det_entrada_tasa_dere_esta + d.det_entrada_acond)
+            d.costo_neto = c['costo_neto']
+            d.precio_sin_igv = c['precio_sin_igv']
+            d.gastos_sin_igv = c['gastos_sin_igv']
+            cant = d.det_entrada_cantidad
+            valor_compra += c['precio_sin_igv'] * cant
+            gastos_con_igv += c['serv_log_sin_igv'] * cant
+            tasas_gastos += (d.det_entrada_tasa_dere_esta + d.det_entrada_acond) * cant
+            serv_log_igv += (d.det_entrada_serv_log_not_con_igv - c['serv_log_sin_igv']) * cant
+        resumen = {
+            'valor_compra': valor_compra,
+            'gastos_con_igv': gastos_con_igv,
+            'tasas_gastos': tasas_gastos,
+            'costo_neto_real': valor_compra + gastos_con_igv + tasas_gastos,
+            'igv_recuperable': entrada.entrada_costo_igv + serv_log_igv,
+        }
 
         context = {
+            'resumen': resumen,
             'breadcrumbs': [['Ingresos','/lista_ingresos/'],['Detalle de compra','']],
             'menu_padre': 'compras',
             'menu_hijo': 'ingresos',
@@ -1811,6 +1907,14 @@ def agregar_salida(request):
     return render(request, 'tienda/agregar_salida.html', context)
 
 #### REPORTES ####
+@solo_personal
+def reportes_inicio(request):
+    context = {
+        'breadcrumbs': [['Reportes', '']],
+        'menu_padre': 'reportes',
+    }
+    return render(request, 'tienda/reportes_inicio.html', context)
+
 @solo_personal
 def reporte_compras(request):
     proveedores = TblProveedor.objects.all()

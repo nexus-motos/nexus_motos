@@ -72,12 +72,14 @@ urlpatterns = [
     path('editar_usuario/<int:id>/', views.editar_usuario, name='editar_usuario'),
     # VALIDACIONES
     path('registrar/api/consultar-dni/', views.consultar_dni, name='consultar_dni'),
+    path('registrar/api/consultar-ruc/', views.consultar_ruc, name='consultar_ruc'),
     path('registrar/verificar-username/', views.verificar_username, name='verificar_username'),
     path('registrar/verificar-datos-bd/', views.verificar_datos, name='verificar_datos'),
     path('registrar/verificar-datos-cliente-bd/', views.verificar_datos_cliente, name='verificar_datos_cliente'),
     path('verificar-articulo-existe/', views.verificar_articulo_existe, name='verificar_articulo'),
     path('verificar-proveedor/', views.verificar_proveedor, name='verificar_proveedor'),
     #REPORTES-----------
+    path('reportes/', views.reportes_inicio, name='reportes_inicio'),
     path('reporte_compras/', views.reporte_compras, name='reporte_compras'),
     path('filtrar-compras/', views.filtrar_compras, name='filtrar_compras'),
     path('reporte_salidas/', views.reporte_salidas, name='reporte_salidas'),

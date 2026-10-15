@@ -1,78 +1,49 @@
 function inicializarRegistroProveedor() {
-    const nombreInput = document.getElementById('id_proveedor_nombre');
-    const rucInput = document.getElementById('id_proveedor_ruc');
-    const emailInput = document.getElementById('id_proveedor_email');
-    const telefonoInput = document.getElementById('id_proveedor_email');
+    const btnGuardar = document.getElementById('btnSubmit');
+    const estadoRuc = document.getElementById('estado_ruc');
+    const ayudaRuc = document.getElementById('ayuda_ruc');
 
+    // Campos que se completan solos con la consulta del RUC (solo lectura)
+    const camposAuto = {
+        razon_social: document.getElementById('id_proveedor_nombre'),
+        departamento: document.getElementById('id_proveedor_dpto'),
+        provincia: document.getElementById('id_proveedor_prov'),
+        distrito: document.getElementById('id_proveedor_dsto'),
+        direccion: document.getElementById('id_proveedor_direccion'),
+    };
+    // Campos que el usuario escribe a mano: bloqueados hasta tener un RUC válido
+    const camposManuales = Array.from(document.querySelectorAll('.campo-manual'));
 
-    const errorNombre = document.getElementById('error_nombre');
-    const errorRuc = document.getElementById('error_ruc');
-    const errorEmail = document.getElementById('error_email');
-    const errorTelefono = document.getElementById('error_email');
-
-    const overlay = document.getElementById('loadingOverlay');
-
-    function limpiarErrores() {
-        [nombreInput, rucInput, emailInput, telefonoInput].forEach(input => input.classList.remove('is-invalid'));
-        [errorNombre, errorRuc, errorEmail, errorTelefono].forEach(div => div.textContent = '');
+    function bloquearFormulario() {
+        camposManuales.forEach(c => { c.disabled = true; });
+        if (btnGuardar) btnGuardar.disabled = true;
     }
 
-    function mostrarOverlay() {
-        overlay.style.display = 'flex';
+    function desbloquearFormulario() {
+        camposManuales.forEach(c => { c.disabled = false; });
+        if (btnGuardar) btnGuardar.disabled = false;
     }
 
-    function ocultarOverlay() {
-        overlay.style.display = 'none';
+    function limpiarAutocompletados() {
+        Object.values(camposAuto).forEach(c => { c.value = ''; });
     }
 
-    //**** Validar nombre
-    const nombreInput_ = document.querySelector('#id_proveedor_nombre');
-    const feedbackDivNombre = document.createElement('div');
-    
-    nombreInput_.parentNode.appendChild(feedbackDivNombre);
+    function mostrarEstado(html) {
+        estadoRuc.innerHTML = html;
+    }
 
-    nombreInput.addEventListener('keydown', function (e) {
-        if (['!', '#', '$', '%', '(', ')', '=', '+', '%', '?', '¿', '¡'].includes(e.key)) {
-            e.preventDefault();
-        }
-    });
+    function escapar(texto) {
+        const div = document.createElement('div');
+        div.textContent = texto || '';
+        return div.innerHTML;
+    }
 
-    nombreInput_.addEventListener('blur', function () {
-        const nombre = nombreInput_.value.trim();
-
-        if (nombre === "") {
-            feedbackDivNombre.textContent = "";
-            feedbackDivNombre.classList.remove('text-danger', 'small');
-            nombreInput_.classList.remove('is-invalid');
-            return;
-        }
-
-        document.getElementById('loadingOverlay').style.display = 'flex';
-
-        fetch(`/verificar-proveedor/?nombre=${nombre}`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.existeNombre) {
-                    nombreInput_.value = "";
-                    feedbackDivNombre.textContent = `El nombre "${nombre}" ya ha sido registrado.`;
-                    nombreInput_.classList.add('is-invalid');
-                    feedbackDivNombre.classList.add('text-danger');
-                } else {
-                    feedbackDivNombre.textContent = "";
-                    nombreInput_.classList.remove('is-invalid');
-                    feedbackDivNombre.classList.remove('text-danger');
-                }
-            })
-            .catch(error => {
-                nombreInput_.value = "";
-                console.error("Error al verificar el nombre:", error);
-                feedbackDivNombre.textContent = "Ocurrió un error al verificar el nombre.";
-                nombreInput_.classList.add('is-invalid');
-            })
-            .finally(() => {
-                document.getElementById('loadingOverlay').style.display = 'none';
-            });
-    });
+    // Estado inicial: si el formulario vuelve con datos (error de servidor) se deja habilitado
+    if (camposAuto.razon_social.value.trim() !== '') {
+        desbloquearFormulario();
+    } else {
+        bloquearFormulario();
+    }
 
     //**** Validar RUC
     const rucInput_ = document.querySelector('#id_proveedor_ruc');
@@ -80,56 +51,102 @@ function inicializarRegistroProveedor() {
 
     rucInput_.parentNode.appendChild(feedbackDivRuc);
 
-    // Solo permitir números y máximo 9 dígitos mientras se escribe
+    function marcarRucInvalido(mensaje) {
+        feedbackDivRuc.textContent = mensaje;
+        feedbackDivRuc.classList.add('text-danger', 'small');
+        rucInput_.classList.add('is-invalid');
+    }
+
+    function limpiarFeedbackRuc() {
+        feedbackDivRuc.textContent = "";
+        feedbackDivRuc.classList.remove('text-danger', 'small');
+        rucInput_.classList.remove('is-invalid');
+    }
+
+    // Número de la última consulta: descarta respuestas de RUC que ya no es el escrito
+    let consultaRuc = 0;
+
+    function consultarRuc(ruc) {
+        const consulta = ++consultaRuc;
+        rucInput_.readOnly = true;
+        mostrarEstado('<span class="text-primary small"><span class="spinner-border spinner-border-sm me-1"></span>Consultando datos del RUC...</span>');
+
+        fetch(`/verificar-proveedor/?ruc=${encodeURIComponent(ruc)}`)
+            .then(response => response.json())
+            .then(data => {
+                if (consulta !== consultaRuc) return null;
+                if (data.existeRuc) {
+                    mostrarEstado('');
+                    marcarRucInvalido(`El RUC "${ruc}" ya ha sido registrado.`);
+                    return null;
+                }
+                return fetch(`/registrar/api/consultar-ruc/?ruc=${encodeURIComponent(ruc)}`)
+                    .then(response => response.json())
+                    .then(info => {
+                        if (consulta !== consultaRuc) return;
+                        if (!info.success) {
+                            mostrarEstado('');
+                            marcarRucInvalido(info.error || 'No se pudo consultar el RUC.');
+                            return;
+                        }
+                        camposAuto.razon_social.value = info.razon_social || '';
+                        camposAuto.departamento.value = info.departamento || '';
+                        camposAuto.provincia.value = info.provincia || '';
+                        camposAuto.distrito.value = info.distrito || '';
+                        camposAuto.direccion.value = info.direccion || '';
+                        const claseEstado = info.estado === 'ACTIVO' ? 'bg-label-success' : 'bg-label-warning';
+                        const claseCondicion = info.condicion === 'HABIDO' ? 'bg-label-success' : 'bg-label-warning';
+                        mostrarEstado(
+                            `<span class="badge ${claseEstado} me-1">${escapar(info.estado)}</span>` +
+                            `<span class="badge ${claseCondicion}">${escapar(info.condicion)}</span>`
+                        );
+                        ayudaRuc.textContent = 'Datos obtenidos de SUNAT. Complete los demás campos.';
+                        desbloquearFormulario();
+                        const tel = document.getElementById('id_proveedor_telefono');
+                        if (tel) tel.focus();
+                    });
+            })
+            .catch(error => {
+                if (consulta !== consultaRuc) return;
+                console.error("Error al consultar el ruc:", error);
+                mostrarEstado('');
+                marcarRucInvalido("Ocurrió un error al consultar el RUC. Intente nuevamente.");
+            })
+            .finally(() => {
+                if (consulta === consultaRuc) {
+                    rucInput_.readOnly = false;
+                    if (rucInput_.classList.contains('is-invalid')) rucInput_.focus();
+                }
+            });
+    }
+
+    // Solo números y máximo 11 dígitos; al completarlos se consulta automáticamente
     rucInput_.addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0,11);
+        this.value = this.value.replace(/\D/g, '').slice(0, 11);
+        const ruc = this.value;
+
+        // Cualquier cambio invalida la consulta anterior y vuelve a bloquear el formulario
+        consultaRuc++;
+        limpiarFeedbackRuc();
+        mostrarEstado('');
+        limpiarAutocompletados();
+        bloquearFormulario();
+        ayudaRuc.textContent = 'Ingrese el RUC de 11 dígitos: los datos de la empresa se completarán automáticamente.';
+
+        if (ruc.length === 11) {
+            if (!/^(10|15|16|17|20)\d{9}$/.test(ruc)) {
+                marcarRucInvalido('El RUC debe comenzar con 10, 15, 16, 17 o 20.');
+                return;
+            }
+            consultarRuc(ruc);
+        }
     });
 
     rucInput_.addEventListener('blur', function () {
         const ruc = rucInput_.value.trim();
-
-         // Si está vacío, limpiar feedback y salir sin mostrar error
-        if (ruc === "") {
-            feedbackDivRuc.textContent = "";
-            feedbackDivRuc.classList.remove('text-danger', 'small');
-            rucInput_.classList.remove('is-invalid');
-            return;
+        if (ruc !== "" && ruc.length < 11) {
+            marcarRucInvalido("Ingrese un RUC correcto (11 dígitos).");
         }
-
-        const rucfRegex = /^\d{11}$/;
-
-        if (!rucfRegex.test(ruc)) {
-            rucInput_.value = "";
-            feedbackDivRuc.textContent = "Ingrese un ruc correcto (11 dígitos).";
-            feedbackDivRuc.classList.add('text-danger', 'small');
-            rucInput_.classList.add('is-invalid');
-            return;
-        }
-
-        document.getElementById('loadingOverlay').style.display = 'flex';
-
-        fetch(`/verificar-proveedor/?ruc=${ruc}`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.existeRuc) {
-                    rucInput_.value = "";
-                    feedbackDivRuc.textContent = `El ruc "${ruc}" ya ha sido registrado.`;
-                    rucInput_.classList.add('is-invalid');
-                    feedbackDivRuc.classList.add('text-danger');
-                } else {
-                    feedbackDivRuc.textContent = "";
-                    rucInput_.classList.remove('is-invalid');
-                    feedbackDivRuc.classList.remove('text-danger');
-                }
-            })
-            .catch(error => {
-                console.error("Error al verificar ruc:", error);
-                feedbackDivRuc.textContent = "Ocurrió un error al verificar el ruc.";
-                rucInput_.classList.add('is-invalid');
-            })
-            .finally(() => {
-                document.getElementById('loadingOverlay').style.display = 'none';
-            });
     });
 
     //**** Validar email

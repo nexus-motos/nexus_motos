@@ -129,45 +129,11 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
           {% endif %}
           <!-- Reportes -->
           {% if request.user.cargo_id == 2 or request.user.cargo_id == 1 %}
-          <li class="menu-item {% if menu_padre %}{% if menu_padre == 'reportes' %}active open{% endif %}{% endif %}">
-              <a href="javascript:void(0)" class="menu-link menu-toggle">
+          <li class="menu-item {% if menu_padre == 'reportes' %}active{% endif %}">
+              <a href="{% url 'reportes_inicio' %}" class="menu-link">
                   <i class="menu-icon tf-icons bx bx-file"></i>
                   <div data-i18n="Basic">Reportes</div>
               </a>
-              <ul class="menu-sub">
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_compras' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_compras' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Compras</div>
-                    </a>
-                  </li>
-                  {% if request.user.cargo_id == 1 %}
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_salidas' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_salidas' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Salidas</div>
-                    </a>
-                  </li>
-                  {% endif %}
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_mov_productos' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_mov_productos' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Mov. Prod.</div>
-                    </a>
-                  </li>
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_series_productos' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_series_productos' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Ser. Prod.</div>
-                    </a>
-                  </li>
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_historial_precios' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_historial_precios' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Hist. Precios</div>
-                    </a>
-                  </li>
-                  <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'reporte_productos' %}active{% endif %}{% endif %}">
-                    <a href="{% url 'reporte_productos' %}" class="menu-link">
-                      <div data-i18n="Basic">Rep. Precio Prod.</div>
-                    </a>
-                  </li>
-              </ul>
           </li>
           {% endif %}
 
@@ -178,7 +144,7 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
           <li class="menu-item {% if menu_padre %}{% if menu_padre == 'accesos' %}active open{% endif %}{% endif %}">
             <a href="javascript:void(0)" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-cog"></i>
-                <div data-i18n="Basic">Accesos</div>
+                <div data-i18n="Basic">Configuración</div>
             </a>
             <ul class="menu-sub">
                 <li class="menu-item {% if menu_hijo %}{% if menu_hijo == 'usuarios' %}active{% endif %}{% endif %}">

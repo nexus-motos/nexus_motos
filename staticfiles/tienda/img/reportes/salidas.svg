@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" role="img" aria-label="Reporte de salidas">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9e2"/><stop offset="1" stop-color="#ffc8b8"/></linearGradient></defs>
+  <rect width="400" height="220" fill="url(#g)"/>
+  <circle cx="60" cy="180" r="70" fill="#fff" opacity=".35"/>
+  <!-- caja -->
+  <path d="M70 90l60-25 60 25v70l-60 25-60-25z" fill="#ff9f7a"/>
+  <path d="M70 90l60 25 60-25" fill="none" stroke="#e8683c" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M130 115v70" stroke="#e8683c" stroke-width="5"/>
+  <path d="M100 77l60 25" stroke="#e8683c" stroke-width="5"/>
+  <!-- flecha de salida -->
+  <path d="M215 110h95" stroke="#e8683c" stroke-width="12" stroke-linecap="round"/>
+  <path d="M285 80l35 30-35 30" fill="none" stroke="#e8683c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- ticket -->
+  <rect x="290" y="150" width="70" height="46" rx="6" fill="#fff"/>
+  <rect x="300" y="162" width="36" height="5" rx="2.5" fill="#d5d6e8"/>
+  <rect x="300" y="174" width="50" height="5" rx="2.5" fill="#d5d6e8"/>
+</svg>

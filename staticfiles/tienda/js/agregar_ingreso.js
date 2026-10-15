@@ -95,7 +95,7 @@
   function agregarArticulo(id, nombre, modelo, marca, categoria) {
     if (articulosSeleccionados[id]) return;
 
-    articulosSeleccionados[id] = { cantidad: 1, precio: 0, subtotal: 0 };
+    articulosSeleccionados[id] = { cantidad: 1, precio: 0, subtotal: 0, servLog: 0, tasa: 0, acond: 0 };
     const fila = `
       <tr id="fila_${id}">
         <td>${nombre}</td>
@@ -112,7 +112,50 @@
             </div>
         </td>
         <td><span id="sub_${id}">0.00</span></td>
+        <td class="text-nowrap" style="background:#fffde0;">
+          <span id="gastos_${id}">0.00</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary ms-1 btn-gastos" data-id="${id}" id="btnGastos_${id}">▼ editar</button>
+        </td>
+        <td><span id="neto_${id}">0.00</span></td>
         <td><button type="button" class="btn btn-danger btn-sm" onclick="eliminarArticulo(${id})"><i class="bx bx-x"></i></button></td>
+      </tr>
+      <tr id="filaGastos_${id}" style="display:none; background:#fffde0;">
+        <td colspan="11">
+          <div class="p-2" style="max-width:640px;">
+            <table class="table table-sm table-borderless mb-2" style="background:transparent;">
+              <thead>
+                <tr><th>Gastos por unidad</th><th style="width:150px;">Monto pagado</th><th style="width:110px;" class="text-end">Sin IGV</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Servicios logísticos y notariales</td>
+                  <td><input type="number" class="form-control form-control-sm gasto" min="0" step="0.01" value="0" id="servLog_${id}" data-campo="servLog"></td>
+                  <td class="text-end"><span id="servLogSin_${id}">0.00</span></td>
+                  <td class="text-muted small">(incluye IGV)</td>
+                </tr>
+                <tr>
+                  <td>Tasas y derechos estatales</td>
+                  <td><input type="number" class="form-control form-control-sm gasto" min="0" step="0.01" value="0" id="tasa_${id}" data-campo="tasa"></td>
+                  <td class="text-end"><span id="tasaSin_${id}">0.00</span></td>
+                  <td class="text-muted small">(inafecto)</td>
+                </tr>
+                <tr>
+                  <td>Acondicionamiento</td>
+                  <td><input type="number" class="form-control form-control-sm gasto" min="0" step="0.01" value="0" id="acond_${id}" data-campo="acond"></td>
+                  <td class="text-end"><span id="acondSin_${id}">0.00</span></td>
+                  <td class="text-muted small">(sin IGV)</td>
+                </tr>
+                <tr class="fw-bold border-top">
+                  <td></td>
+                  <td><span id="gastosTotal_${id}">0.00</span></td>
+                  <td class="text-end"><span id="gastosTotalSin_${id}">0.00</span></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="fw-bold">COSTO NETO x UND = Precio sin IGV <span id="detPrecioSin_${id}">0.00</span> + Gastos sin IGV <span id="detGastosSin_${id}">0.00</span> = <span id="detNeto_${id}">0.00</span></div>
+          </div>
+        </td>
       </tr>`;
     document.querySelector("#tablaArticulos tbody").insertAdjacentHTML("beforeend", fila);
     document.querySelector(`#prod_${id} button`).disabled = true;
@@ -211,23 +254,96 @@
   });
 
 
+  // Alternar el desplegable de gastos por unidad
+  $(document).on('click', '.btn-gastos', function () {
+    const id = this.dataset.id;
+    const fila = document.getElementById(`filaGastos_${id}`);
+    const abierto = fila.style.display !== 'none';
+    fila.style.display = abierto ? 'none' : '';
+    this.textContent = abierto ? '▼ editar' : '▲ editar';
+  });
+
+  $(document).on('input', '.gasto', function () {
+    const valor = this.value;
+    // Solo hasta 2 decimales
+    if (!/^\d*(\.\d{0,2})?$/.test(valor)) {
+      this.value = valor.slice(0, -1);
+      return;
+    }
+    const id = this.id.split('_')[1];
+    actualizarSubtotal(id);
+  });
+
+  $(document).on('keydown', '.gasto', function (e) {
+    if (["e", "E", "+", "-"].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+
+  function igvPorcentaje() {
+    return parseFloat(document.getElementById("entrada_igv").value) || 0;
+  }
+
   function actualizarSubtotal(id) {
     let cant = parseFloat(document.getElementById(`cant_${id}`).value) || 0;
     let precio = parseFloat(document.getElementById(`precio_${id}`).value) || 0;
+    let servLog = parseFloat(document.getElementById(`servLog_${id}`).value) || 0;
+    let tasa = parseFloat(document.getElementById(`tasa_${id}`).value) || 0;
+    let acond = parseFloat(document.getElementById(`acond_${id}`).value) || 0;
     let subtotal = cant * precio;
+
+    // Valores sin IGV por unidad (se redondean a 2 decimales igual que el servidor)
+    const factor = 1 + igvPorcentaje() / 100;
+    const precioSin = Math.round(precio / factor * 100) / 100;
+    const servLogSin = Math.round(servLog / factor * 100) / 100;
+    const gastosPagado = servLog + tasa + acond;
+    const gastosSin = servLogSin + tasa + acond;
+    const neto = precioSin + gastosSin;
+
     document.getElementById(`sub_${id}`).innerText = subtotal.toFixed(2);
-    articulosSeleccionados[id] = { cantidad: cant, precio: precio, subtotal: subtotal };
+    document.getElementById(`servLogSin_${id}`).innerText = servLogSin.toFixed(2);
+    document.getElementById(`tasaSin_${id}`).innerText = tasa.toFixed(2);
+    document.getElementById(`acondSin_${id}`).innerText = acond.toFixed(2);
+    document.getElementById(`gastosTotal_${id}`).innerText = gastosPagado.toFixed(2);
+    document.getElementById(`gastosTotalSin_${id}`).innerText = gastosSin.toFixed(2);
+    document.getElementById(`gastos_${id}`).innerText = gastosPagado.toFixed(2);
+    document.getElementById(`detPrecioSin_${id}`).innerText = precioSin.toFixed(2);
+    document.getElementById(`detGastosSin_${id}`).innerText = gastosSin.toFixed(2);
+    document.getElementById(`detNeto_${id}`).innerText = neto.toFixed(2);
+    document.getElementById(`neto_${id}`).innerText = neto.toFixed(2);
+
+    articulosSeleccionados[id] = {
+      cantidad: cant, precio: precio, subtotal: subtotal,
+      servLog: servLog, tasa: tasa, acond: acond,
+      precioSin: precioSin, servLogSin: servLogSin,
+    };
     calcularTotal();
   }
 
   function calcularTotal() {
     let subtotal = 0;
+    let valorCompra = 0, gastosConIgv = 0, tasasGastos = 0;
     for (let id in articulosSeleccionados) {
-      subtotal += articulosSeleccionados[id].subtotal;
+      const a = articulosSeleccionados[id];
+      subtotal += a.subtotal;
+      valorCompra += (a.precioSin || 0) * a.cantidad;
+      gastosConIgv += (a.servLogSin || 0) * a.cantidad;
+      tasasGastos += ((a.tasa || 0) + (a.acond || 0)) * a.cantidad;
     }
-  
+
     const igvInput = document.getElementById("entrada_igv");
     const igvPercent = parseFloat(igvInput.value) || 0;
+
+    // Resumen de costo real
+    const costoNetoReal = valorCompra + gastosConIgv + tasasGastos;
+    const igvFactura = subtotal - subtotal / (1 + igvPercent / 100);
+    const igvServLog = Object.values(articulosSeleccionados)
+      .reduce((s, a) => s + ((a.servLog || 0) - (a.servLogSin || 0)) * a.cantidad, 0);
+    document.getElementById("resValorCompra").innerText = valorCompra.toFixed(2);
+    document.getElementById("resGastosConIgv").innerText = gastosConIgv.toFixed(2);
+    document.getElementById("resTasasGastos").innerText = tasasGastos.toFixed(2);
+    document.getElementById("resCostoNetoReal").innerText = costoNetoReal.toFixed(2);
+    document.getElementById("resIgvRecuperable").innerText = (igvFactura + igvServLog).toFixed(2);
 
     const subtotalOK = subtotal / (1 + (igvPercent / 100));
     const igvMonto = subtotalOK * (igvPercent / 100);
@@ -242,6 +358,7 @@
   function eliminarArticulo(id) {
     delete articulosSeleccionados[id];
     document.getElementById(`fila_${id}`).remove();
+    document.getElementById(`filaGastos_${id}`).remove();
     document.querySelector(`#prod_${id} button`).disabled = false;
     calcularTotal();
   }
@@ -317,6 +434,9 @@
         cantidad: datos.cantidad,
         precio: datos.precio,
         subtotal: datos.subtotal,
+        serv_log_con_igv: datos.servLog,
+        tasa: datos.tasa,
+        acond: datos.acond,
       }))
     );
   

@@ -153,6 +153,11 @@ class TblDetEntrada(models.Model):
     det_entrada_cantidad = models.IntegerField()
     det_entrada_precio_costo = models.DecimalField(max_digits=8, decimal_places=2)
     det_entrada_sub_total = models.DecimalField(max_digits=8, decimal_places=2)
+    # Gastos adicionales por unidad
+    det_entrada_serv_log_not_con_igv = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    det_entrada_serv_log_not_sin_igv = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    det_entrada_tasa_dere_esta = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    det_entrada_acond = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     entrada = models.ForeignKey('TblEntrada', models.DO_NOTHING)
     prod = models.ForeignKey('TblProducto', models.DO_NOTHING)
 
@@ -257,16 +262,17 @@ class TblKardex(models.Model):
 
     @property
     def precio_venta(self):
-        """Precio de venta calculado a partir del margen (no markup).
+        """Precio de venta (con IGV) calculado a partir del margen (no markup).
 
-        costo + margen = precio  ->  precio = costo / (1 - margen/100)
-        Con margen 20%: precio = costo / 0.80
+        El costo del kardex es el costo neto SIN IGV.
+        precio sin IGV = costo / (1 - margen/100); precio final = precio sin IGV * 1.18
+        Con margen 20%: precio = costo / 0.80 * 1.18
         """
         costo = float(self.kardex_precio_vigente or 0)
         margen = float(self.kardex_porcentaje_utilidad or 0)
         if margen >= 100:
             return 0.0
-        return round(costo / (1 - margen / 100), 2)
+        return round(costo / (1 - margen / 100) * 1.18, 2)
 
 
 class VwPrecioVentaVigencia(models.Model):
@@ -378,6 +384,13 @@ class TblProveedor(models.Model):
     proveedor_telefono = models.CharField(max_length=45)
     proveedor_direccion = models.CharField(max_length=255)
     proveedor_email = models.CharField(max_length=255)
+    proveedor_dpto = models.CharField(max_length=100, blank=True, null=True)
+    proveedor_prov = models.CharField(max_length=100, blank=True, null=True)
+    proveedor_dsto = models.CharField(max_length=100, blank=True, null=True)
+    proveedor_contacto = models.CharField(max_length=100, blank=True, null=True)
+    proveedor_cta_bco = models.TextField(blank=True, null=True)
+    proveedor_categoria = models.CharField(max_length=255, blank=True, null=True)
+    proveedor_descripcion = models.TextField(blank=True, null=True)
     proveedor_fecha = models.DateTimeField(default=timezone.now)
 
     class Meta:

@@ -57,18 +57,18 @@ mysql -h centerbeam.proxy.rlwy.net -P 43371 -u root -p nexus_motos
 
 ## Fórmulas de precio (no hardcodear)
 
-Margen sobre venta, disponible como `@property TblKardex.precio_venta` (`tienda/models.py:260`):
+El costo del kardex es el **costo neto SIN IGV** (precio sin IGV + gastos adicionales sin IGV de la entrada: `calcular_costo_neto()` en `tienda/views.py`). Margen sobre venta, disponible como `@property TblKardex.precio_venta` (`tienda/models.py`):
 
 ```
-precio_venta = costo / (1 - margen/100)      # margen 20% -> costo / 0.80
+precio_venta = costo / (1 - margen/100) * 1.18   # margen 20% -> costo / 0.80 * 1.18 (precio final con IGV)
 ```
 
-Devuelve `0.0` si margen >= 100. **Usa la property en templates y vistas; no repitas la aritmética.** Hay que evitar el error clásico de markup vs margen: `costo * 1.2` es markup 20% (equivale a 16.67% de margen), **no** lo mismo.
+Devuelve `0.0` si margen >= 100. El trigger de historial (`sql/historial_precios.sql`) y `_refrescar_precios_carrito` repiten esta fórmula. **Usa la property en templates y vistas; no repitas la aritmética.** Hay que evitar el error clásico de markup vs margen: `costo * 1.2` es markup 20% (equivale a 16.67% de margen), **no** lo mismo.
 
 Utilidad (dashboard, KPIs, reporte de salidas):
 
 ```
-utilidad = (det_venta_total - det_venta_cantidad * det_venta_precio_costo) / 1.18
+utilidad = det_venta_total / 1.18 - det_venta_cantidad * det_venta_precio_costo   # costo ya sin IGV
 ```
 
 `det_venta_precio_costo` congela el `kardex_precio_vigente` al momento de vender. **Ambas rutas de venta deben escribirlo** (`tienda/views.py` y `catalogo/views.py`) antes de llamar al SP; si falta queda en `0` y la utilidad sale inflada. No existe backfill: aplica a ventas futuras.

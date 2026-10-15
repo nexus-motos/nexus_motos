@@ -281,21 +281,44 @@ class ArticuloForm(forms.ModelForm):
 class ProveedorForm(forms.ModelForm):
     class Meta:
         model = TblProveedor
-        fields = ['proveedor_nombre', 'proveedor_ruc', 'proveedor_telefono', 'proveedor_direccion', 'proveedor_email']
+        fields = ['proveedor_ruc', 'proveedor_nombre', 'proveedor_dpto', 'proveedor_prov', 'proveedor_dsto',
+                  'proveedor_direccion', 'proveedor_telefono', 'proveedor_email', 'proveedor_contacto',
+                  'proveedor_cta_bco', 'proveedor_categoria', 'proveedor_descripcion']
         labels = {
-            'proveedor_nombre': 'Nombre',
             'proveedor_ruc': 'RUC',
-            'proveedor_telefono': 'Teléfono',
+            'proveedor_nombre': 'Razón social',
+            'proveedor_dpto': 'Departamento',
+            'proveedor_prov': 'Provincia',
+            'proveedor_dsto': 'Distrito',
             'proveedor_direccion': 'Dirección',
-            'proveedor_email': 'Email',
+            'proveedor_telefono': 'Teléfono',
+            'proveedor_email': 'Correo electrónico',
+            'proveedor_contacto': 'Nombre de contacto',
+            'proveedor_cta_bco': 'Número de cuenta bancaria',
+            'proveedor_categoria': 'Categoría (productos)',
+            'proveedor_descripcion': 'Descripción',
         }
         widgets = {
-            'proveedor_nombre': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor_ruc': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor_telefono': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor_direccion': forms.TextInput(attrs={'class': 'form-control'}),
-            'proveedor_email': forms.TextInput(attrs={'class': 'form-control'}),
+            'proveedor_ruc': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric', 'maxlength': '11', 'autocomplete': 'off', 'placeholder': 'Ingrese los 11 dígitos del RUC'}),
+            'proveedor_nombre': forms.TextInput(attrs={'class': 'form-control campo-auto', 'readonly': 'readonly'}),
+            'proveedor_dpto': forms.TextInput(attrs={'class': 'form-control campo-auto', 'readonly': 'readonly'}),
+            'proveedor_prov': forms.TextInput(attrs={'class': 'form-control campo-auto', 'readonly': 'readonly'}),
+            'proveedor_dsto': forms.TextInput(attrs={'class': 'form-control campo-auto', 'readonly': 'readonly'}),
+            'proveedor_direccion': forms.TextInput(attrs={'class': 'form-control campo-auto', 'readonly': 'readonly'}),
+            'proveedor_telefono': forms.TextInput(attrs={'class': 'form-control campo-manual', 'inputmode': 'numeric'}),
+            'proveedor_email': forms.TextInput(attrs={'class': 'form-control campo-manual'}),
+            'proveedor_contacto': forms.TextInput(attrs={'class': 'form-control campo-manual'}),
+            'proveedor_cta_bco': forms.Textarea(attrs={'class': 'form-control campo-manual', 'rows': 3}),
+            'proveedor_categoria': forms.Textarea(attrs={'class': 'form-control campo-manual', 'rows': 3}),
+            'proveedor_descripcion': forms.Textarea(attrs={'class': 'form-control campo-manual', 'rows': 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # La migración de columnas es opcional para filas antiguas
+        for nombre in ('proveedor_dpto', 'proveedor_prov', 'proveedor_dsto', 'proveedor_contacto',
+                       'proveedor_cta_bco', 'proveedor_categoria', 'proveedor_descripcion'):
+            self.fields[nombre].required = False
 
 class ClienteForm(forms.ModelForm):
     class Meta:

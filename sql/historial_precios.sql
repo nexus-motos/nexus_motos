@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS tbl_kardex_historial (
   hist_fecha        DATETIME NOT NULL,
   hist_costo        DECIMAL(7,2) NOT NULL,   -- kardex_precio_vigente
   hist_margen       DECIMAL(5,2) NOT NULL,   -- kardex_porcentaje_utilidad
-  hist_precio_venta DECIMAL(9,2) NOT NULL,   -- costo / (1 - margen/100); 0 si margen >= 100
+  hist_precio_venta DECIMAL(9,2) NOT NULL,   -- costo neto sin IGV / (1 - margen/100) * 1.18; 0 si margen >= 100
   hist_stock        INT NOT NULL,
   KEY ix_hist_prod_fecha (prod_id, hist_fecha)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -36,7 +36,7 @@ BEGIN
   VALUES
     (NEW.prod_id, UTC_TIMESTAMP(), NEW.kardex_precio_vigente, NEW.kardex_porcentaje_utilidad,
      IF(NEW.kardex_porcentaje_utilidad >= 100, 0,
-        ROUND(NEW.kardex_precio_vigente / (1 - NEW.kardex_porcentaje_utilidad / 100), 2)),
+        ROUND(NEW.kardex_precio_vigente / (1 - NEW.kardex_porcentaje_utilidad / 100) * 1.18, 2)),
      NEW.kardex_stock_actual);
 END$$
 
@@ -53,7 +53,7 @@ BEGIN
     VALUES
       (NEW.prod_id, UTC_TIMESTAMP(), NEW.kardex_precio_vigente, NEW.kardex_porcentaje_utilidad,
        IF(NEW.kardex_porcentaje_utilidad >= 100, 0,
-          ROUND(NEW.kardex_precio_vigente / (1 - NEW.kardex_porcentaje_utilidad / 100), 2)),
+          ROUND(NEW.kardex_precio_vigente / (1 - NEW.kardex_porcentaje_utilidad / 100) * 1.18, 2)),
        NEW.kardex_stock_actual);
   END IF;
 END$$
@@ -81,7 +81,7 @@ INSERT INTO tbl_kardex_historial
 SELECT
   k.prod_id, UTC_TIMESTAMP(), k.kardex_precio_vigente, k.kardex_porcentaje_utilidad,
   IF(k.kardex_porcentaje_utilidad >= 100, 0,
-     ROUND(k.kardex_precio_vigente / (1 - k.kardex_porcentaje_utilidad / 100), 2)),
+     ROUND(k.kardex_precio_vigente / (1 - k.kardex_porcentaje_utilidad / 100) * 1.18, 2)),
   k.kardex_stock_actual
 FROM tbl_kardex k
 WHERE NOT EXISTS (SELECT 1 FROM tbl_kardex_historial);

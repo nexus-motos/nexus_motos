@@ -221,3 +221,9 @@ IMAP_TIMEOUT = int(os.getenv("IMAP_TIMEOUT", "10"))
 # Mercado Pago
 MP_PUBLIC_KEY = "APP_USR-bbfae35d-52ee-4eb5-86ce-4eaa648b3b61"
 MP_ACCESS_TOKEN = "APP_USR-6276524074281406-092719-873a45ceee13cc518c65a56389991184-2633352678"
+
+# Factiliza (consulta DNI / RUC). En Railway no existe la variable -> usa el default.
+FACTILIZA_TOKEN = os.environ.get(
+    "FACTILIZA_TOKEN",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MjMwNiJ9.TImR0A9bKRmlLp6dNXh5lmQDf9zSvBoTPWQuiRFNLes",
+)

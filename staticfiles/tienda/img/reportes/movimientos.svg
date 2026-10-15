@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" role="img" aria-label="Movimiento de productos">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dff7ea"/><stop offset="1" stop-color="#b5e8cc"/></linearGradient></defs>
+  <rect width="400" height="220" fill="url(#g)"/>
+  <circle cx="350" cy="190" r="70" fill="#fff" opacity=".35"/>
+  <!-- cajas -->
+  <rect x="45" y="105" width="70" height="70" rx="6" fill="#71dd37"/>
+  <path d="M45 125h70" stroke="#3fa30f" stroke-width="5"/>
+  <rect x="285" y="105" width="70" height="70" rx="6" fill="#3fa30f"/>
+  <path d="M285 125h70" stroke="#2c7a09" stroke-width="5"/>
+  <!-- flechas -->
+  <path d="M135 100h125" stroke="#2c7a09" stroke-width="10" stroke-linecap="round"/>
+  <path d="M238 78l26 22-26 22" fill="none" stroke="#2c7a09" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M265 160H140" stroke="#3fa30f" stroke-width="10" stroke-linecap="round"/>
+  <path d="M162 138l-26 22 26 22" fill="none" stroke="#3fa30f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

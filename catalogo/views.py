@@ -604,7 +604,8 @@ def _refrescar_precios_carrito(carrito):
         if not datos:
             continue
         costo, margen = float(datos[0] or 0), float(datos[1] or 0)
-        precio_nuevo = 0.0 if margen >= 100 else round(costo / (1 - margen / 100), 2)
+        # Mismo cálculo que TblKardex.precio_venta (costo neto sin IGV -> precio con IGV)
+        precio_nuevo = 0.0 if margen >= 100 else round(costo / (1 - margen / 100) * 1.18, 2)
         if abs(float(item.get('precio', 0) or 0) - precio_nuevo) > 0.004:
             item['precio'] = precio_nuevo
             cambio = True

@@ -42,11 +42,7 @@
                                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                                     </div>
                                 {% endif %}
-                                <div class="col-md-6">{{ form.proveedor_nombre.label_tag }}{{ form.proveedor_nombre }}</div>
-                                <div class="col-md-6">{{ form.proveedor_ruc.label_tag }}{{ form.proveedor_ruc }}</div>
-                                <div class="col-md-6">{{ form.proveedor_telefono.label_tag }}{{ form.proveedor_telefono }}</div>
-                                <div class="col-md-6">{{ form.proveedor_direccion.label_tag }}{{ form.proveedor_direccion }}</div>
-                                <div class="col-md-6">{{ form.proveedor_email.label_tag }}{{ form.proveedor_email }}</div>
+                                {% include 'tienda/_proveedor_campos.html' %}
                             </div>
                             <div class="mt-4 text-end">
                                 <button type="submit" class="btn btn-primary">

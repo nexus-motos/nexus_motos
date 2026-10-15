@@ -1,0 +1,68 @@
+<style>
+    /* Campos autocompletados: siempre grises (solo lectura) */
+    #formRegistroProv .campo-auto,
+    #formRegistroProv .campo-auto:focus {
+        background-color: #eceef1;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+    /* Campos manuales: grises mientras no haya un RUC válido */
+    #formRegistroProv .campo-manual:disabled {
+        background-color: #eceef1;
+        cursor: not-allowed;
+    }
+</style>
+<div class="col-md-6">
+    <label for="id_proveedor_ruc"class="form-label fw-semibold">RUC <span class="text-danger">*</span></label>
+    <div class="input-group">
+        <span class="input-group-text"><i class="bx bx-search"></i></span>
+        {{ form.proveedor_ruc }}
+    </div>
+    <div class="form-text" id="ayuda_ruc">Ingrese el RUC de 11 dígitos: los datos de la empresa se completarán automáticamente.</div>
+    <div id="estado_ruc" class="mt-1"></div>
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_nombre" class="form-label fw-semibold">Razón social</label>
+    {{ form.proveedor_nombre }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_dpto" class="form-label fw-semibold">Departamento</label>
+    {{ form.proveedor_dpto }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_prov" class="form-label fw-semibold">Provincia</label>
+    {{ form.proveedor_prov }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_dsto" class="form-label fw-semibold">Distrito</label>
+    {{ form.proveedor_dsto }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_direccion" class="form-label fw-semibold">Dirección</label>
+    {{ form.proveedor_direccion }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_telefono" class="form-label fw-semibold">Teléfono</label>
+    {{ form.proveedor_telefono }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_email" class="form-label fw-semibold">Correo electrónico</label>
+    {{ form.proveedor_email }}
+    <div class="invalid-feedback" id="error_email"></div>
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_contacto" class="form-label fw-semibold">Nombre de contacto</label>
+    {{ form.proveedor_contacto }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_cta_bco" class="form-label fw-semibold">Número de cuenta bancaria</label>
+    {{ form.proveedor_cta_bco }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_categoria" class="form-label fw-semibold">Categoría (productos)</label>
+    {{ form.proveedor_categoria }}
+</div>
+<div class="col-md-6">
+    <label for="id_proveedor_descripcion" class="form-label fw-semibold">Descripción</label>
+    {{ form.proveedor_descripcion }}
+</div>
