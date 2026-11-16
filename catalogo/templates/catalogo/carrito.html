@@ -23,15 +23,16 @@
              data-precio="{{ p.precio|floatformat:2 }}">
           <div class="d-flex">
             <!-- Imagen -->
-            <img src="{% static 'tienda/img/' %}{{ p.imagen }}" alt="producto" style="width: 20%; height: auto;" class="rounded me-3">
+            <img src="{{ p.imagen }}" alt="producto" style="width: 20%; height: auto;" class="rounded me-3">
 
             <!-- Detalles -->
             <div class="flex-grow-1">
               <h6 class="mb-1 fw-semibold">{{ p.codigo }} {{ p.marca }} {{ p.modelo }}</h6>
               <p class="text-muted mb-1 small text-uppercase">{{ p.marca }}</p>
               <p class="mb-2">
-                Color: <strong>{{ p.tono }}</strong>
-                {% if p.talla %}| Talla: <strong>{{ p.talla }}</strong>{% endif %}
+                {% if p.color %}Color: <strong>{{ p.color }}</strong>{% endif %}
+                {% if p.color and p.talla %}|{% endif %}
+                {% if p.talla %}Talla: <strong>{{ p.talla }}</strong>{% endif %}
               </p>
 
               <!-- Chips de envío -->
@@ -123,29 +124,22 @@
     <div class="modal-content">
       <div class="modal-header"><h5 class="modal-title">Datos para Factura</h5></div>
       <div class="modal-body">
-        <form id="form-factura">
+        <form id="form-factura" autocomplete="off">
           <div class="mb-2">
             <label class="form-label">RUC</label>
-            <input type="text" name="ruc" class="form-control" maxlength="11" required>
+            <input type="text" name="ruc" class="form-control" maxlength="11" inputmode="numeric" required>
+            <div class="form-text estado-ruc"></div>
           </div>
           <div class="mb-2">
             <label class="form-label">Razón social</label>
-            <input type="text" name="razon_social" class="form-control" required>
-          </div>
-          <div class="mb-2">
-            <label class="form-label">Teléfono</label>
-            <input type="text" name="telefono" class="form-control" required>
-          </div>
-          <div class="mb-2">
-            <label class="form-label">Correo</label>
-            <input type="email" name="correo" class="form-control" required>
+            <input type="text" name="razon_social" class="form-control input-readonly" readonly tabindex="-1" placeholder="Se completa con tu RUC">
           </div>
           <div class="mb-2">
             <label class="form-label">Dirección</label>
-            <input type="text" name="direccion" class="form-control" required>
+            <input type="text" name="direccion" class="form-control input-readonly" readonly tabindex="-1" placeholder="Se completa con tu RUC">
           </div>
         </form>
-        <small class="text-muted d-block">Estos datos se usarán para la emisión de tu factura.</small>
+        <small class="text-muted d-block">Escribe tu RUC y completaremos la razón social y la dirección. Estos datos se usarán para emitir tu factura.</small>
       </div>
       <div class="modal-footer">
         <button type="button" id="cancel-factura" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -173,12 +167,11 @@
             </div>
             <div class="col-md-4">
               <label class="form-label">N° documento</label>
-              <input type="text" name="documento" id="num_doc" class="form-control" required>
-              <div class="form-text">8 dígitos para DNI, 12 para CE.</div>
+              <input type="text" name="documento" id="num_doc" class="form-control" inputmode="numeric" required>
+              <div class="form-text" id="estado-doc">8 dígitos para DNI, 12 para CE.</div>
             </div>
-            <div class="col-md-4">
-              <label class="form-label">Correo</label>
-              <input type="email" name="correo" class="form-control" required>
+            <div class="col-md-4 d-flex align-items-end">
+              <div class="form-text mb-2">Con tu DNI completamos tu nombre y dirección automáticamente.</div>
             </div>
 
             <div class="col-md-4">
@@ -194,19 +187,23 @@
               <input type="text" name="materno" class="form-control" required>
             </div>
 
+            <div class="col-md-8">
+              <label class="form-label">Dirección</label>
+              <input type="text" name="direccion" class="form-control" required>
+            </div>
             <div class="col-md-4">
               <label class="form-label">Teléfono</label>
               <input type="text" name="telefono" class="form-control" required>
             </div>
+
             <div class="col-md-4">
-              <label class="form-label">Dirección</label>
-              <input type="text" name="direccion" class="form-control" required>
+              <label class="form-label">Correo</label>
+              <input type="email" name="correo" class="form-control" required>
             </div>
             <div class="col-md-4">
               <label class="form-label">Fecha de nacimiento</label>
               <input type="date" name="nacimiento" class="form-control" required>
             </div>
-
             <div class="col-md-4">
               <label class="form-label">Sexo</label>
               <select name="sexo" class="form-select" required>
@@ -225,11 +222,12 @@
           <div id="factura-nl-fields" class="mt-3" style="display:none;">
             <h6>Datos de factura</h6>
             <div class="row g-2">
-              <div class="col-md-6"><input name="ruc" class="form-control" maxlength="11" placeholder="RUC"></div>
-              <div class="col-md-6"><input name="razon_social" class="form-control" placeholder="Razón social"></div>
-              <div class="col-md-6"><input name="telefono_factura" class="form-control" placeholder="Teléfono"></div>
-              <div class="col-md-6"><input type="email" name="correo_factura" class="form-control" placeholder="Correo"></div>
-              <div class="col-12"><input name="direccion_factura" class="form-control" placeholder="Dirección"></div>
+              <div class="col-md-4">
+                <input name="ruc" class="form-control" maxlength="11" inputmode="numeric" placeholder="RUC" autocomplete="off">
+                <div class="form-text estado-ruc"></div>
+              </div>
+              <div class="col-md-8"><input name="razon_social" class="form-control input-readonly" readonly tabindex="-1" placeholder="Razón social (se completa con el RUC)"></div>
+              <div class="col-12"><input name="direccion_factura" class="form-control input-readonly" readonly tabindex="-1" placeholder="Dirección (se completa con el RUC)"></div>
             </div>
           </div>
         </form>
@@ -261,7 +259,7 @@
   window.FACTURA_GUARDADA = false;
 </script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="{% static 'catalogo/js/carrito.js' %}"></script>
+<script src="{% static 'catalogo/js/carrito.js' %}?v=2"></script>
 <!-- SDK de Mercado Pago -->
 <script src="https://sdk.mercadopago.com/js/v2"></script>
 {% endblock %}

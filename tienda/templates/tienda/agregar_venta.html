@@ -4,6 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/agregar_venta_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/agregar_venta_mejorado.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -46,11 +47,17 @@
                               <div class="col-sm-12 col-md-6 col-lg-6 mb-3">
                                 <div class="form-group">
                                   <label for="cliente">Cliente</label>
+                                  {# Buscar por DNI (o carnet de extranjería): selecciona al cliente en la lista de abajo #}
+                                  <div class="input-group mb-1">
+                                    <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                    <input type="text" class="form-control" id="buscarClienteDni" placeholder="Buscar por DNI" maxlength="12" autocomplete="off">
+                                  </div>
+                                  <small id="resultadoBusquedaCliente" class="d-block mb-2"></small>
                                   <div class="input-group">
                                     <select class="form-select" id="cliente" name="cliente" required>
                                       <option value="">-- Seleccione --</option>
                                       {% for cliente in clientes %}
-                                      <option value="{{ cliente.cliente_id }}">{{ cliente.cliente_nombre }} {{ cliente.cliente_paterno }}</option>
+                                      <option value="{{ cliente.cliente_id }}" data-dni="{{ cliente.cliente_nrodocumento }}">{{ cliente.cliente_nrodocumento|upper }} - {{ cliente.cliente_nombre|upper }} {{ cliente.cliente_paterno|upper }}</option>
                                       {% endfor %}
                                     </select>
                                     <button type="button" class="btn btn-outline-primary" id="btnAgregarCliente"  data-url="{% url 'agregar_cliente' %}">
@@ -90,27 +97,25 @@
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProductos">
-                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Artículos
+                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Productos
                                 </button>
                               </div>
                             </div>
                             <!-- Tabla de productos seleccionados -->
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
-                                <h4>Artículos seleccionados</h4>
+                                <h4>Productos seleccionados</h4>
                                 <div class="table-responsive">
                                   <table class="table table-bordered" id="tablaArticulos">
                                     <thead>
                                       <tr>
-                                        <th>Nombre</th>
-                                        <th>Modelo</th>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
                                         <th>Marca</th>
-                                        <th>Categoría</th>
+                                        <th>Modelo</th>
                                         <th>Cantidad</th>
-                                        <th>Precio</th>
-                                        <th>Costo</th>
-                                        <th>Descuento</th>
-                                        <th>Total</th>
+                                        <th>Precio und <small class="d-block text-muted">(sin IGV)</small></th>
+                                        <th>Total <small class="d-block text-muted">(sin IGV)</small></th>
                                         <th></th>
                                       </tr>
                                     </thead>
@@ -147,60 +152,19 @@
                                   <span id="error_efectivo">Efectivo no puede ser igual o mayor que total de venta</span>
                                 </div>
                               </div>
+                              <div class="col-sm-6 col-md-4 col-lg-4 mb-3">
+                                <div class="form-group">
+                                  <label for="monto_transferencia">Monto Transferencia</label>
+                                  <input type="number" step="0.01" class="form-control" id="monto_transferencia" name="monto_transferencia" readonly>
+                                </div>
+                              </div>
                             </div>
-                            <!-- Financiamiento -->
-                            <div id="financiamiento_seccion" class="mt-3" style="display: none;">
-                              <div class="row g-3">
-                                <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
-                                  <div class="form-group">
-                                    <label>Monto a Financiar</label>
-                                    <p>S/ <span id="monto_financiar_span">0.00</span></p>
-                                    <input type="hidden" name="monto_financiar" id="monto_financiar">
-                                  </div>
-                                </div>
-                              </div>
-                              <div class="row g-3">
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label for="num_cuotas">N° Cuotas</label>
-                                    <input type="number" min="1" class="form-control" id="num_cuotas" name="num_cuotas">
-                                  </div>
-                                </div>
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label for="tasa_interes">Tasa Interés (%)</label>
-                                    <input type="number" step="0.01" class="form-control" id="tasa_interes" name="tasa_interes">
-                                  </div>
-                                </div>
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label for="fecha_pago">Fecha de pago</label>
-                                    <select class="form-select" id="fecha_pago" name="fecha_pago">
-                                      <option value="5">Cada 05 del mes</option>
-                                      <option value="15">Cada 15 del mes</option>
-                                      <option value="28">Cada 28 del mes</option>
-                                    </select>
-                                  </div>
-                                </div>
-                              </div>
-                              <div class="row g-3">
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label>Total Interés</label>
-                                    <input type="text" class="form-control" id="total_interes" name="total_interes" readonly tabindex="-1">
-                                  </div>
-                                </div>
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label>Total a Pagar</label>
-                                    <input type="text" class="form-control" id="total_financiamiento" name="total_financiamiento" readonly tabindex="-1">
-                                  </div>
-                                </div>
-                                <div class="col-sm-12 col-md-4 col-lg-4 mb-3">
-                                  <div class="form-group">
-                                    <label>Pago Mensual</label>
-                                    <input type="text" class="form-control" id="pago_mensual" name="pago_mensual" readonly tabindex="-1">
-                                  </div>
+                            <!-- Comprobante de transferencia: solo con método "transferencia" o "efectivo/transferencia" -->
+                            <div id="comprobante_transferencia_seccion" class="row g-3" style="display: none;">
+                              <div class="col-sm-12 col-md-6 col-lg-6 mb-3">
+                                <div class="form-group">
+                                  <label for="comprobante_transferencia">Comprobante de transferencia</label>
+                                  <input type="file" class="form-control" id="comprobante_transferencia" name="comprobante_transferencia" accept=".jpg, .jpeg, .png">
                                 </div>
                               </div>
                             </div>
@@ -221,11 +185,14 @@
 </div>
 
   <!-- Modal de Productos -->
+{# Variantes activas de cada producto con su stock (selector de color/talla en el modal) #}
+{{ variantes_venta|json_script:"variantes-data" }}
+
 <div class="modal fade" id="modalProductos" data-bs-backdrop="static" tabindex="-1">
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Seleccionar artículos</h5>
+        <h5 class="modal-title">Seleccionar productos</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -236,35 +203,39 @@
                 <thead>
                   <tr>
                     <th>Imagen</th>
-                    <th>Nombre</th>
-                    <th>Modelo</th>
+                    <th>Código</th>
+                    <th>Tipo</th>
                     <th>Marca</th>
-                    <th>Categoría</th>
-                    <th>Stock</th>
+                    <th>Modelo</th>
+                    <th>Stock actual</th>
+                    <th>Variante</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody id="listaProductos">
                   {% for p in productos %}
-                  <tr id="prod_{{ p.prod_id }}">
-                    <td><img src="{% static 'tienda/img/' %}{{ p.prod_imagen }}" width="50"></td>
-                    <td>{{ p.prod_nombre }}</td>
-                    <td>{{ p.prod_modelo }}</td>
+                  <tr id="prod_{{ p.prod_id }}"{% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %} class="sin-stock"{% endif %}>
+                    <td><img src="{{ p.url_miniatura }}" class="img-producto" alt=""></td>
+                    <td class="cod-producto">{{ p.prod_codigo_interno }}</td>
+                    <td>{{ p.prod_tipo }}</td>
                     <td>{{ p.prod_marca }}</td>
-                    <td>{{ p.prod_categoria }}</td>
-                    <td>{{ p.tblkardex.kardex_stock_actual|default:"0" }}</td>
+                    <td>{{ p.prod_modelo }}</td>
+                    <td><span class="stock-chip">{{ p.tblkardex.kardex_stock_actual|default:"0" }}</span></td>
+                    <td class="celda-variante">-</td>
                     <td>
                       <button type="button" class="btn btn-sm btn-{% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %}danger{% else %}success{% endif %}"
                         onclick="agregarArticulo(
                           {{ p.prod_id }},
-                          '{{ p.prod_nombre|escapejs }}',
-                          '{{ p.prod_modelo|escapejs }}',
+                          '{{ p.prod_tipo|escapejs }}',
+                          '{{ p.prod_codigo_interno|escapejs }}',
                           '{{ p.prod_marca|escapejs }}',
-                          '{{ p.prod_categoria|escapejs }}',
-                          {{ p.prod_porcenta_dcto|default:0 }},
+                          '{{ p.prod_modelo|escapejs }}',
+                          '{{ p.url_miniatura|escapejs }}',
+                          0,
                           {{ p.tblkardex.kardex_stock_actual|default:0 }},
                           {{ p.tblkardex.precio_venta|default:"0.00" }},
-                          {{ p.tblkardex.kardex_porcentaje_utilidad|default:"0.00" }}
+                          {{ p.tblkardex.kardex_porcentaje_utilidad|default:"0.00" }},
+                          window.varianteElegida({{ p.prod_id }})
                         )"
                         {% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %} disabled {% endif %}
                       >+</button>
@@ -312,6 +283,7 @@
 <!-- SweetAlert2 -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="{% static 'tienda/js/agregar_venta.js' %}"></script>
+<script src="{% static 'tienda/js/agregar_venta.js' %}?v=8"></script>
+<script src="{% static 'tienda/js/buscar_cliente_dni.js' %}?v=1"></script>
 <script src="{% static 'tienda/js/registro_cliente.js' %}"></script>
 {% endblock %}

@@ -13,3 +13,101 @@
 .loading-content {
     text-align: center;
 }
+
+/* ---------- Página de registro ---------- */
+.registro-body {
+    min-height: 100vh;
+    margin: 0;
+    font-family: 'Public Sans', system-ui, sans-serif;
+    background: linear-gradient(160deg, #10172a 0%, #323390 100%);
+    color: #2b2f45;
+}
+
+.registro-contenedor {
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1rem 3rem;
+}
+
+.registro-card {
+    width: 100%;
+    max-width: 720px;
+    background: #fff;
+    border-radius: 18px;
+    padding: 2rem 2.25rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.registro-cabecera { text-align: center; margin-bottom: 1.5rem; }
+.registro-cabecera img { height: 46px; background: #323390; padding: 6px 14px; border-radius: 10px; }
+.registro-cabecera h1 { font-size: 1.6rem; font-weight: 700; margin: 1rem 0 0.25rem; }
+.registro-cabecera p { color: #6b7189; font-size: 0.92rem; margin: 0; }
+
+.registro-seccion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #323390;
+    margin: 1.75rem 0 0.9rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e4e6f2;
+}
+
+.registro-card .form-label { font-size: 0.82rem; font-weight: 600; color: #4a4f68; margin-bottom: 0.25rem; }
+
+.registro-card .form-control,
+.registro-card .form-select {
+    border-radius: 10px;
+    border: 1px solid #d6d9e8;
+    padding: 0.6rem 0.8rem;
+}
+
+.registro-card .form-control:focus,
+.registro-card .form-select:focus {
+    border-color: #696cff;
+    box-shadow: 0 0 0 3px rgba(105, 108, 255, 0.2);
+}
+
+/* Campos rellenados automáticamente por el DNI */
+.registro-card .form-control.autocompletado { background: #f1f2ff; border-color: #b9bbff; }
+
+.estado-doc { min-width: 42px; justify-content: center; background: #f6f7fb; border-radius: 0 10px 10px 0; }
+.estado-doc .bi-check-circle-fill { color: #28a745; }
+.estado-doc .bi-x-circle-fill { color: #dc3545; }
+
+.btn-registro {
+    margin-top: 1.75rem;
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 10px;
+    background: #323390;
+    color: #fff;
+    font-weight: 600;
+    transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.btn-registro:hover { background: #696cff; color: #fff; transform: translateY(-1px); }
+
+.registro-pie { text-align: center; margin: 1rem 0 0; font-size: 0.9rem; color: #6b7189; }
+.registro-pie a { color: #323390; font-weight: 600; text-decoration: none; }
+.registro-pie a:hover { text-decoration: underline; }
+
+/* Recuperar cuenta (tienda/recuperar_cuenta.html reutiliza estos estilos) */
+.recuperar-contenedor { align-items: center; min-height: 100vh; }
+.recuperar-card { max-width: 440px; }
+.recuperar-icono {
+    width: 64px; height: 64px; margin: 1.25rem auto 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: #f1f2ff; color: #323390; font-size: 1.9rem;
+}
+.recuperar-card .input-group-text { background: #f6f7fb; border: 1px solid #d6d9e8; border-radius: 10px 0 0 10px; color: #6b7189; }
+.recuperar-card .input-group > .form-control { border-radius: 0 10px 10px 0; }
+
+@media (max-width: 575px) {
+    .registro-card { padding: 1.5rem 1.1rem; border-radius: 14px; }
+    .registro-contenedor { padding: 1rem 0.5rem 2rem; }
+}

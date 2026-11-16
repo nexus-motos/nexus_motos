@@ -4,58 +4,85 @@
 {% block extra_css %}
 <!-- Swiper CSS -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-<link rel="stylesheet" href="{% static 'catalogo/css/detalle_accesorio.css' %}" />
+<link rel="stylesheet" href="{% static 'catalogo/css/detalle_producto.css' %}?v=1" />
+<link rel="stylesheet" href="{% static 'catalogo/css/detalle_accesorio.css' %}?v=5" />
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid mt-4 mb-4">
-  <div class="container py-5">
-    <div class="row align-items-center">
-      <div class="col-md-6 text-center">
-        <img src="{% static 'tienda/img/' %}{{ producto.prod_imagen }}" alt="{{ producto.prod_nombre }}" class="img-fluid">
+  <div class="container py-4 detalle-producto">
+
+    <!-- Migas de pan -->
+    <nav class="detalle-migas" aria-label="Ubicación">
+      <a href="{% url 'inicio' %}">Inicio</a>
+      <i class="bx bx-chevron-right"></i>
+      <a href="{% url 'catalogo_accesorios' %}">Accesorios</a>
+      <i class="bx bx-chevron-right"></i>
+      <span>{{ producto.prod_modelo }}</span>
+    </nav>
+
+    <div class="panel-producto">
+      <div class="row g-4 align-items-start">
+      <div class="col-md-6">
+        {% include 'catalogo/_galeria_producto.html' %}
       </div>
 
-      <div class="col-md-6">
-        <h4 class="fw-bold">{{ producto.prod_modelo }}</h4>
+      <div class="col-md-6 detalle-info">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span class="detalle-marca">{{ producto.prod_marca }}</span>
+          {% if producto.prod_tipo %}<span class="detalle-chip">{{ producto.prod_tipo }}</span>{% endif %}
+          {% if stock_actual and stock_actual > 0 %}
+            <span class="detalle-chip detalle-chip-ok"><i class="bx bx-check-circle"></i> En stock</span>
+          {% else %}
+            <span class="detalle-chip detalle-chip-agotado"><i class="bx bx-x-circle"></i> Agotado</span>
+          {% endif %}
+        </div>
+
+        <h1 class="detalle-titulo">{{ producto.prod_modelo }}</h1>
 
         {% if precio and stock_actual and stock_actual > 0 %}
-          <h3 class="text-primary fw-bold">S/. {{ precio|floatformat:2 }}</h3>
+          <p class="detalle-precio">S/ {{ precio|floatformat:2 }} <small>IGV incluido</small></p>
         {% else %}
-          <h3 class="text-secondary fw-bold">Agotado</h3>
+          <p class="detalle-precio detalle-precio-agotado">Producto agotado</p>
         {% endif %}
 
-        <p class="mt-3"><strong>Detalles:</strong><br>{{ producto.prod_descripcion }}</p>
 
-        <!-- Tallas (sin modal) -->
-        {% if tallas %}
-          <div class="d-flex gap-2 mb-2">
-            {% for talla in tallas %}
-              {% if talla.stock_disponible|default:0 <= 0 %}
-                <button class="btn btn-outline-secondary text-decoration-underline" disabled>
-                  {{ talla.prod_talla_codigo }}
-                </button>
-              {% else %}
-                <button class="btn btn-outline-primary btn-talla"
-                        data-talla="{{ talla.prod_talla_codigo }}"
-                        data-stock-disponible="{{ talla.stock_disponible }}"
-                        data-en-carrito="{{ talla.en_carrito|default:0 }}">
-                  {{ talla.prod_talla_codigo }}
-                </button>
-              {% endif %}
-            {% endfor %}
-          </div>
+        <!-- Variantes: color y/o talla (los botones se habilitan según el stock de cada combinación; ver detalle_accesorio.js) -->
+        {% if variantes %}
+          {% if colores %}
+            <div class="mb-3">
+              <span class="opcion-titulo">Color</span>
+              <div class="d-flex flex-wrap gap-2 mt-1" id="grupo-color">
+                {% for color in colores %}
+                  <button type="button" class="btn btn-outline-primary btn-color" data-color="{{ color }}">{{ color }}</button>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          {% if tallas %}
+            <div class="mb-3">
+              <span class="opcion-titulo">Talla</span>
+              <div class="d-flex flex-wrap gap-2 mt-1" id="grupo-talla">
+                {% for talla in tallas %}
+                  <button type="button" class="btn btn-outline-primary btn-talla" data-talla="{{ talla }}">{{ talla }}</button>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          {{ variantes|json_script:"variantes-data" }}
         {% endif %}
 
         {% if precio %}
           <!-- Cantidad + stock -->
-          <div class="mt-3 d-flex align-items-center gap-2">
-            <button id="btn-disminuir" class="btn btn-secondary" disabled>-</button>
-            <input type="text" id="cantidad" name="cantidad" class="form-control text-center" style="width: 50px;" value="" readonly>
-            <button id="btn-aumentar" class="btn btn-secondary" disabled>+</button>
+          <span class="opcion-titulo d-block mt-3">Cantidad</span>
+          <div class="mt-1 d-flex align-items-center gap-2 cantidad-control">
+            <button id="btn-disminuir" class="btn btn-outline-secondary" disabled>-</button>
+            <input type="text" id="cantidad" name="cantidad" class="form-control text-center" value="" readonly>
+            <button id="btn-aumentar" class="btn btn-outline-secondary" disabled>+</button>
 
-            {% if tallas %}
+            {% if variantes %}
               <span id="spanStockActual" class="ms-2 text-muted" data-stock-disponible="0">
-                Seleccione una talla
+                Seleccione {% if colores and tallas %}color y talla{% elif colores %}un color{% else %}una talla{% endif %}
               </span>
             {% else %}
               {% if stock_disponible|default:0 > 0 %}
@@ -73,12 +100,12 @@
           </div>
 
           <!-- Botón agregar -->
-          <div class="mt-3 d-flex align-items-center gap-2">
+          <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
             <button id="btn-agregar-carrito"
-                    class="btn btn-success mt-3"
+                    class="btn btn-primary btn-agregar"
                     data-prod-id="{{ producto.prod_id }}"
-                    data-cant-tallas="{{ tallas|length }}"
-                    data-en-carrito="{% if tallas %}0{% else %}{{ en_carrito|default:0 }}{% endif %}">
+                    data-con-variantes="{% if variantes %}1{% else %}0{% endif %}"
+                    data-en-carrito="{% if variantes %}0{% else %}{{ en_carrito|default:0 }}{% endif %}">
               Agregar a carrito
             </button>
             <span id="alert-agregar-carrito" class="ms-2 text-muted"></span>
@@ -86,32 +113,72 @@
 
           <!-- Hidden inputs que usa tu JS -->
           <input type="hidden" id="prodMarca" value="{{ producto.prod_marca }}">
-          <input type="hidden" id="prodCodigo" value="{{ producto.prod_codigo }}">
+          <input type="hidden" id="prodTipo" value="{{ producto.prod_tipo }}">
           <input type="hidden" id="prodModelo" value="{{ producto.prod_modelo }}">
-          <input type="hidden" id="prodTono" value="{{ producto.prod_tono }}">
           <input type="hidden" id="prodPrecio" value="{{ precio|default:0|floatformat:2 }}">
-          <input type="hidden" id="prodImagen" value="{{ producto.prod_imagen }}">
         {% endif %}
+      </div>
+      </div>
+    </div>
+
+    <!-- Descripción y ficha técnica -->
+    <div class="panel-producto mt-4">
+      <ul class="nav detalle-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link active" id="btn-tab-descripcion" data-bs-toggle="tab" data-bs-target="#tab-descripcion" role="tab" aria-controls="tab-descripcion" aria-selected="true">
+            <i class="bx bx-align-left"></i> Descripción
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link" id="btn-tab-ficha" data-bs-toggle="tab" data-bs-target="#tab-ficha" role="tab" aria-controls="tab-ficha" aria-selected="false">
+            <i class="bx bx-list-ul"></i> Ficha técnica
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content detalle-tab-contenido">
+        <div class="tab-pane fade show active" id="tab-descripcion" role="tabpanel" aria-labelledby="btn-tab-descripcion">
+          {% if producto.prod_descripcion %}
+            {{ producto.prod_descripcion|linebreaks }}
+          {% else %}
+            <p class="text-muted mb-0">Este producto aún no tiene una descripción.</p>
+          {% endif %}
+        </div>
+        <div class="tab-pane fade" id="tab-ficha" role="tabpanel" aria-labelledby="btn-tab-ficha">
+          {% if ficha %}
+            <dl class="ficha-tecnica">
+              {% for etiqueta, valor in ficha %}
+                <div class="ficha-fila"><dt>{{ etiqueta }}</dt><dd>{{ valor }}</dd></div>
+              {% endfor %}
+            </dl>
+          {% else %}
+            <p class="text-muted mb-0">No hay datos técnicos registrados.</p>
+          {% endif %}
+        </div>
       </div>
     </div>
 
     <!-- Productos relacionados -->
     <div class="mt-5">
-      <h5 class="text-center mb-4">Productos relacionados</h5>
+      <h5 class="text-center mb-4 detalle-seccion-titulo">Productos relacionados</h5>
 
       <div class="swiper mySwiper">
         <div class="swiper-wrapper">
           {% for rel in relacionados %}
             <div class="swiper-slide">
-              <div class="card h-100">
-                <img src="{% static 'tienda/img/' %}{{ rel.prod_imagen }}" class="card-img-top img-producto" alt="{{ rel.prod_modelo }}">
-                <div class="card-body">
-                  <h6 class="text-danger fw-bold">{{ rel.prod_marca }}</h6>
-                  <p class="mb-1">{{ rel.prod_modelo }}</p>
-                  <p class="fw-bold text-primary">S/. {{ rel.tblkardex.precio_venta|floatformat:2 }}</p>
-                  <a href="{% url 'detalle_accesorio' rel.prod_id %}" class="btn btn-sm btn-outline-primary mt-2">Ver</a>
+              <a href="{% url 'detalle_accesorio' rel.prod_id %}" class="card producto-card h-100 text-decoration-none">
+                <div class="producto-img">
+                  <img src="{{ rel.url_miniatura }}" class="card-img-top img-producto" alt="{{ rel.prod_modelo }}" loading="lazy">
                 </div>
-              </div>
+                <div class="card-body d-flex flex-column">
+                  <span class="producto-marca">{{ rel.prod_marca }}</span>
+                  <h5 class="producto-modelo">{{ rel.prod_modelo }}</h5>
+                  <div class="mt-auto d-flex justify-content-between align-items-end">
+                    <p class="producto-precio">S/ {{ rel.tblkardex.precio_venta|floatformat:2 }}</p>
+                    <span class="producto-ver">Ver más <i class="bx bx-right-arrow-alt"></i></span>
+                  </div>
+                </div>
+              </a>
             </div>
           {% endfor %}
         </div>
@@ -176,10 +243,9 @@
 {% block extra_js %}
 <script>
   const CSRF_TOKEN = "{{ csrf_token }}";
-  const STATIC_URL_IMG = "{% static 'tienda/img/' %}";
 </script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <!-- Swiper JS -->
 <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-<script src="{% static 'catalogo/js/detalle_accesorio.js' %}"></script>
-{% endblock %}
+<script src="{% static 'catalogo/js/detalle_accesorio.js' %}?v=7"></script>
+<script src="{% static 'catalogo/js/galeria_producto.js' %}?v=1"></script>{% endblock %}

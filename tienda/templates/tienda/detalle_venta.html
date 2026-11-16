@@ -2,7 +2,9 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'tienda/css/detalle_venta_estilos.css' %}"> 
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_venta_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_venta_mejorado.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'tienda/css/anular_ingreso.css' %}?v=2">
 {% endblock %} 
 
 {% block content %}
@@ -11,10 +13,22 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Detalle venta</h4>
+                <h4 class="m-0 me-2 text-primary">Detalle venta <small class="text-muted">N° {{ venta.venta_id }}</small></h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
+                            {% if not venta.venta_eliminado %}
+                            {% if not venta.venta_online %}
+                            <a href="{% url 'editar_venta' venta.venta_id %}" class="btn btn-outline-success">
+                                <span class="tf-icon bx bx-pencil bx-18px me-1"></span> Editar
+                            </a>
+                            {% endif %}
+                            <button type="button" class="btn btn-outline-danger btn-anular-ingreso"
+                                    data-url="{% url 'anular_venta' venta.venta_id %}" data-numero="{{ venta.venta_id }}" data-entidad="venta"
+                                    data-aviso="<p class='text-start mb-2'>Las unidades vuelven al almacén (series, variantes y kardex, al costo con que se vendieron) y la venta queda registrada como <strong>anulada</strong>.</p><p class='text-start mb-0'>El dinero cobrado no se devuelve desde el sistema.</p>">
+                                <span class="tf-icon bx bx-block bx-18px me-1"></span> Anular
+                            </button>
+                            {% endif %}
                             <a href="{% url 'lista_ventas' %}" class="btn btn-secondary">
                                 <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
                             </a>
@@ -24,9 +38,24 @@
               </div>
             </div>
             <div class="card-body">
+                {% csrf_token %}
+                {% if venta.venta_eliminado %}
+                <div class="alert alert-danger banda-anulada" role="alert">
+                    <strong>VENTA ANULADA</strong> el {{ venta.venta_anulada_fecha|date:"d/m/Y H:i" }}
+                    por {{ venta.venta_anulada_usuario.usuario_nombre }} {{ venta.venta_anulada_usuario.usuario_paterno }}.
+                    Motivo: {{ venta.venta_anulada_motivo }}
+                    <div class="small mt-1">Las unidades volvieron al almacén; el dinero cobrado no se devuelve desde el sistema.</div>
+                </div>
+                {% endif %}
                 <div class="row">
-                    <div class="col-md-12">
-                        <h5><strong>Cliente:</strong> {{ venta.cliente.cliente_nombre }} {{ venta.cliente.cliente_paterno }} {{ venta.cliente.cliente_materno }}</h5>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Cliente:</strong> {{ venta.cliente.cliente_nombre }} {{ venta.cliente.cliente_paterno }} {{ venta.cliente.cliente_materno }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Tipo de documento:</strong> {{ venta.cliente.cliente_tipodocumento|upper }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Número de documento:</strong> {{ venta.cliente.cliente_nrodocumento }}
                     </div>
                 </div>
                 <div class="row">
@@ -56,20 +85,18 @@
                 <hr style="margin-top: 0px;">
                 <div class="row">
                     <div class="col-md-12">
-                        <h5><strong>Artículos</strong></h5>
+                        <h5><strong>Productos</strong></h5>
                         <div class="table-responsive">
                             <table class="table table-bordered tblArticulos">
                                 <thead>
                                     <tr>
-                                        <th>Nombre</th>
-                                        <th>Modelo</th>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
                                         <th>Marca</th>
-                                        <th>Categoría</th>
+                                        <th>Modelo</th>
                                         <th>Cantidad</th>
-                                        <th>Precio</th>
-                                        <th>Subtotal</th>
-                                        <th>Dcto</th>
-                                        <th>Importe</th>
+                                        <th>Precio und <small class="d-block text-muted">(sin IGV)</small></th>
+                                        <th>Total <small class="d-block text-muted">(sin IGV)</small></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -77,18 +104,16 @@
                                     <tr>
                                         <td> 
                                             <div class="d-flex align-items-center">
-                                                <img src="{% static 'tienda/img/' %}{{ detalle.prod.prod_imagen }}" alt="Foto" class="foto me-2">
-                                                <span>{{ detalle.prod.prod_nombre }}</span>
+                                                <img src="{{ detalle.prod.url_miniatura }}" alt="Foto" class="foto me-2">
+                                                <span>{{ detalle.prod.prod_tipo }}{% if detalle.prod_var %}<br><small class="text-muted">{{ detalle.prod_var.prod_var_color }} {{ detalle.prod_var.prod_var_talla }}</small>{% endif %}</span>
                                             </div>
                                         </td>
-                                        <td>{{ detalle.prod.prod_modelo }}</td>
+                                        <td>{{ detalle.prod.prod_codigo_interno }}</td>
                                         <td>{{ detalle.prod.prod_marca }}</td>
-                                        <td>{{ detalle.prod.prod_categoria }}</td>
+                                        <td>{{ detalle.prod.prod_modelo }}</td>
                                         <td>{{ detalle.det_venta_cantidad }}</td>
-                                        <td>S/ {{ detalle.det_venta_precio_unitario|floatformat:2 }}</td>
-                                        <td>S/ {{ detalle.det_venta_subtotal|floatformat:2 }}</td>
-                                        <td>S/ {{ detalle.det_venta_dcto|floatformat:2 }}</td>
-                                        <td>S/ {{ detalle.det_venta_total|floatformat:2 }}</td>
+                                        <td>S/ {{ detalle.precio_sin_igv|floatformat:2 }}</td>
+                                        <td>S/ {{ detalle.total_sin_igv|floatformat:2 }}</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -102,9 +127,20 @@
                         </div>
                     </div>
                 </div>
-                <div class="row">
+                <div class="row pagos">
                     <div class="col-md-12">
                         <p><strong>Monto efectivo:</strong> S/ {{ venta.venta_monto_efectivo|floatformat:2 }}</p>
+                        {% if venta.venta_monto_transferencia %}
+                        <p><strong>Monto transferencia:</strong> S/ {{ venta.venta_monto_transferencia|floatformat:2 }}</p>
+                        {% endif %}
+                        {% if venta.venta_comprob_transferencia %}
+                        <p>
+                            <strong>Comprobante de transferencia:</strong><br>
+                            <a href="{{ venta.url_comprobante }}" target="_blank">
+                                <img src="{{ venta.url_comprobante }}?m=1" alt="Comprobante de transferencia" class="img-fluid rounded mt-1" style="max-width: 180px;">
+                            </a>
+                        </p>
+                        {% endif %}
                     </div>
                 </div>
                 {% if financiamiento %}
@@ -158,7 +194,7 @@
                                         <td class="text-end">S/ {{ cuota.det_finan_monto_cuota|floatformat:2 }}</td>
                                         <td class="text-center">
                                             {% if cuota.det_finan_estado_pago == "PAGADO" and cuota.det_finan_comprob_imagen %}
-                                                <a href="#" class="btn btn-sm btn-icon btn-outline-primary btn-ver-pago" data-bs-toggle="modal" data-bs-target="#modalPago" data-tipo="ver" data-numero="{{ cuota.det_finan_num_cuota }}" data-imagen="{% static 'tienda/img/comprobantes/' %}{{ cuota.det_finan_comprob_imagen }}">
+                                                <a href="#" class="btn btn-sm btn-icon btn-outline-primary btn-ver-pago" data-bs-toggle="modal" data-bs-target="#modalPago" data-tipo="ver" data-numero="{{ cuota.det_finan_num_cuota }}" data-imagen="{{ cuota.url_comprobante }}">
                                                     <i class="bx bx-show"></i>
                                                 </a>
                                             {% elif cuota.det_finan_id == primera_pend_id %}
@@ -218,4 +254,5 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script src="{% static 'tienda/js/detalle_venta.js' %}"></script>
+<script src="{% static 'tienda/js/anular_ingreso.js' %}?v=2"></script>
 {% endblock %}

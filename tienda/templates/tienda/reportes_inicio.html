@@ -5,86 +5,86 @@
 
 {% block extra_css %}
 <style>
-    .reporte-card { transition: transform .2s ease, box-shadow .2s ease; }
-    .reporte-card:hover { transform: translateY(-4px); box-shadow: 0 .5rem 1.5rem rgba(67, 89, 113, .25); }
-    .reporte-card .card-img-top { height: 180px; object-fit: cover; }
+    /* Tarjetas de reportes: icono en un círculo de color suave, texto y un enlace "Ver reporte" */
+    .reporte-card {
+        border: 1px solid transparent;
+        border-radius: 1rem;
+        box-shadow: 0 .125rem .5rem rgba(67, 89, 113, .12);
+        transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+    .reporte-card:hover,
+    .reporte-card:focus-within {
+        transform: translateY(-4px);
+        box-shadow: 0 .75rem 1.75rem rgba(67, 89, 113, .2);
+        border-color: var(--bs-primary);
+    }
+    .reporte-icono {
+        width: 64px;
+        height: 64px;
+        border-radius: 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        margin-bottom: 1rem;
+    }
+    .reporte-card .card-title { font-weight: 600; margin-bottom: .5rem; }
+    .reporte-card .card-text { color: #697a8d; min-height: 3rem; }
+    .reporte-enlace {
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        font-weight: 600;
+        color: var(--bs-primary);
+        transition: gap .2s ease;
+    }
+    .reporte-card:hover .reporte-enlace { gap: .6rem; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="row">
-    <div class="col-12">
-        <h4 class="text-primary mb-4">Reportes</h4>
+    <div class="col-12 mb-4">
+        <h4 class="text-primary mb-1">Reportes</h4>
+        <p class="text-muted mb-0">Elige el reporte que quieres consultar.</p>
     </div>
 </div>
 <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-4">
+    {% if perm.reporte_movimientos %}
     <div class="col">
-        <a href="{% url 'reporte_compras' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/compras.svg' %}" alt="Reporte de compras">
-                <div class="card-body">
-                    <h5 class="card-title">Reporte de Compras</h5>
-                    <p class="card-text">Consulta las compras registradas filtrando por proveedor, almacenista y fechas.</p>
-                </div>
+        <div class="card h-100 reporte-card">
+            <div class="card-body d-flex flex-column">
+                <div class="reporte-icono bg-label-primary"><i class="bx bx-transfer-alt"></i></div>
+                <h5 class="card-title">Movimiento de Productos</h5>
+                <p class="card-text">Sigue las entradas y salidas de cada producto a lo largo del tiempo.</p>
+                <a href="{% url 'reporte_mov_productos' %}" class="reporte-enlace stretched-link mt-auto">Ver reporte <i class="bx bx-right-arrow-alt"></i></a>
             </div>
-        </a>
-    </div>
-    {% if request.user.cargo_id == 1 %}
-    <div class="col">
-        <a href="{% url 'reporte_salidas' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/salidas.svg' %}" alt="Reporte de salidas">
-                <div class="card-body">
-                    <h5 class="card-title">Reporte de Salidas</h5>
-                    <p class="card-text">Revisa las salidas y ventas de productos, con su utilidad por periodo.</p>
-                </div>
-            </div>
-        </a>
+        </div>
     </div>
     {% endif %}
+    {% if perm.reporte_series %}
     <div class="col">
-        <a href="{% url 'reporte_mov_productos' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/movimientos.svg' %}" alt="Movimiento de productos">
-                <div class="card-body">
-                    <h5 class="card-title">Movimiento de Productos</h5>
-                    <p class="card-text">Sigue las entradas y salidas de cada producto a lo largo del tiempo.</p>
-                </div>
+        <div class="card h-100 reporte-card">
+            <div class="card-body d-flex flex-column">
+                <div class="reporte-icono bg-label-info"><i class="bx bx-barcode"></i></div>
+                <h5 class="card-title">Series de Productos</h5>
+                <p class="card-text">Busca los números de serie de los productos y su estado actual.</p>
+                <a href="{% url 'reporte_series_productos' %}" class="reporte-enlace stretched-link mt-auto">Ver reporte <i class="bx bx-right-arrow-alt"></i></a>
             </div>
-        </a>
+        </div>
     </div>
+    {% endif %}
+    {% if perm.reporte_costos %}
     <div class="col">
-        <a href="{% url 'reporte_series_productos' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/series.svg' %}" alt="Series de productos">
-                <div class="card-body">
-                    <h5 class="card-title">Series de Productos</h5>
-                    <p class="card-text">Busca los números de serie de los productos y su estado actual.</p>
-                </div>
+        <div class="card h-100 reporte-card">
+            <div class="card-body d-flex flex-column">
+                <div class="reporte-icono bg-label-success"><i class="bx bx-line-chart"></i></div>
+                <h5 class="card-title">Historial de Precios</h5>
+                <p class="card-text">Revisa cómo han cambiado los precios de cada producto en el tiempo.</p>
+                <a href="{% url 'reporte_historial_precios' %}" class="reporte-enlace stretched-link mt-auto">Ver reporte <i class="bx bx-right-arrow-alt"></i></a>
             </div>
-        </a>
+        </div>
     </div>
-    <div class="col">
-        <a href="{% url 'reporte_historial_precios' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/historial_precios.svg' %}" alt="Historial de precios">
-                <div class="card-body">
-                    <h5 class="card-title">Historial de Precios</h5>
-                    <p class="card-text">Revisa cómo han cambiado los precios de cada producto en el tiempo.</p>
-                </div>
-            </div>
-        </a>
-    </div>
-    <div class="col">
-        <a href="{% url 'reporte_productos' %}" class="text-decoration-none">
-            <div class="card h-100 reporte-card">
-                <img class="card-img-top" src="{% static 'tienda/img/reportes/precio_productos.svg' %}" alt="Precio de productos">
-                <div class="card-body">
-                    <h5 class="card-title">Precio de Productos</h5>
-                    <p class="card-text">Consulta el costo y el precio de venta vigente de los productos.</p>
-                </div>
-            </div>
-        </a>
-    </div>
+    {% endif %}
 </div>
 {% endblock %}

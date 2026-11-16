@@ -1,0 +1,146 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_venta_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_venta_mejorado.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'tienda/css/editar_venta_mejorado.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 col-lg-12 col-xl-12">
+        <div class="card mb-4">
+            <div class="card-header">
+              <div class="card-title header-elements">
+                <h4 class="m-0 me-2 text-primary">Editar venta <small class="text-muted">N° {{ venta.venta_id }}</small></h4>
+                <div class="card-title-elements ms-auto">
+                    <div class="row">
+                        <div class="gap-2 col-lg-12 text-end">
+                            <a href="{% url 'detalle_venta' venta.venta_id %}" class="btn btn-secondary">
+                                <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
+                            </a>
+                        </div>
+                    </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible" role="alert">
+                        {{ message|linebreaksbr }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                <form id="formEditarVenta" method="post" enctype="multipart/form-data" data-total="{{ venta.venta_total|stringformat:'.2f' }}">
+                    {% csrf_token %}
+
+                    <div class="panel-datos">
+                        <div class="form-group span-2">
+                            <label for="cliente">Cliente</label>
+                            <select class="form-control" id="cliente" name="cliente" required>
+                                {% for cliente in clientes %}
+                                <option value="{{ cliente.cliente_id }}" {% if cliente.cliente_id == venta.cliente_id %}selected{% endif %}>{{ cliente.cliente_nrodocumento }} - {{ cliente.cliente_nombre }} {{ cliente.cliente_paterno }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Tipo Comprobante</label>
+                            <input type="text" class="form-control" value="{{ venta.venta_tipo_comprobante|upper }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label>N° Documento</label>
+                            <input type="text" class="form-control" value="{{ venta.venta_nro_documento }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label>Usuario registrador</label>
+                            <input type="text" class="form-control" value="{{ venta.usuario.usuario_nombre }} {{ venta.usuario.usuario_paterno }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha Registro</label>
+                            <input type="text" class="form-control" value="{{ venta.venta_fecha_venta|date:'d/m/Y H:i:s' }}" readonly tabindex="-1">
+                        </div>
+                    </div>
+
+                    <h5 class="mt-4"><strong>Forma de pago</strong></h5>
+                    {% if con_financiamiento %}
+                    <div class="aviso-edicion"><i class="bx bx-info-circle"></i> Esta venta tiene financiamiento: el método y los montos de pago no se editan.</div>
+                    {% endif %}
+                    <div class="panel-datos">
+                        <div class="form-group">
+                            <label for="metodo_pago">Método de pago</label>
+                            <select class="form-control" id="metodo_pago" name="metodo_pago" {% if con_financiamiento %}disabled{% endif %}>
+                                {% for metodo in metodos_pago %}
+                                <option value="{{ metodo.metodo_pago_id }}" {% if metodo.metodo_pago_id == venta.metodo_pago_id %}selected{% endif %}>{{ metodo.metodo_pago_descrip }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Total de la venta</label>
+                            <input type="text" class="form-control" value="S/ {{ venta.venta_total|floatformat:2 }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label for="monto_efectivo">Monto efectivo</label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="monto_efectivo" name="monto_efectivo" value="{{ venta.venta_monto_efectivo|default_if_none:0|stringformat:'.2f' }}" {% if con_financiamiento %}disabled{% endif %}>
+                        </div>
+                        <div class="form-group">
+                            <label for="monto_transferencia">Monto transferencia</label>
+                            <input type="number" step="0.01" min="0" class="form-control" id="monto_transferencia" name="monto_transferencia" value="{{ venta.venta_monto_transferencia|default_if_none:0|stringformat:'.2f' }}" {% if con_financiamiento %}disabled{% endif %}>
+                        </div>
+                        <div class="form-group span-2" id="seccionComprobante">
+                            <label for="comprobante_transferencia">Comprobante de transferencia (imagen)</label>
+                            <input type="file" class="form-control" id="comprobante_transferencia" name="comprobante_transferencia" accept=".jpg, .jpeg, .png">
+                            {% if venta.venta_comprob_transferencia %}
+                            <small class="text-muted d-block mt-1">Actual:
+                                <a href="{{ venta.url_comprobante }}" target="_blank">{{ venta.venta_comprob_transferencia }}</a>
+                                (si subes otro, lo reemplaza)
+                            </small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="aviso-edicion">
+                        <i class="bx bx-info-circle"></i>
+                        Se pueden corregir el cliente y la forma de pago. Productos, cantidades, precios y totales no se editan porque el stock y el kardex salieron con ellos:
+                        si hay un error ahí, anula la venta y regístrala de nuevo.
+                    </div>
+
+                    <h5 class="mt-4"><strong>Productos</strong> <small class="text-muted">(solo consulta)</small></h5>
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr><th>Código</th><th>Producto</th><th>Variante</th><th class="text-end">Cantidad</th><th class="text-end">Total</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for item in detalle_venta %}
+                                <tr>
+                                    <td>{{ item.prod.prod_codigo_interno }}</td>
+                                    <td>{{ item.prod.prod_nombre }}</td>
+                                    <td>{% if item.prod_var %}{{ item.prod_var.prod_var_color }}{% if item.prod_var.prod_var_talla %} / {{ item.prod_var.prod_var_talla }}{% endif %}{% else %}-{% endif %}</td>
+                                    <td class="text-end">{{ item.det_venta_cantidad }}</td>
+                                    <td class="text-end">S/ {{ item.det_venta_total|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-4 text-end">
+                        <a href="{% url 'detalle_venta' venta.venta_id %}" class="btn btn-secondary me-2">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="tf-icon bx bx-save bx-18px me-1"></span> Guardar cambios
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'tienda/js/editar_venta.js' %}?v=1"></script>
+{% endblock %}

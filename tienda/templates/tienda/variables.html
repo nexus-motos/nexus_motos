@@ -1,0 +1,201 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/variables_listas_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
+<style>
+    /* Pestaña activa: mismo azul que el título (text-primary) */
+    #variables-table thead th,
+    #stock-table thead th,
+    .tabla-lista thead th {
+        text-align: center !important;
+        vertical-align: middle;
+    }
+    #variables-tabs .nav-link.active,
+    #variables-tabs .nav-link.active:hover {
+        background-color: var(--bs-primary);
+        border-color: var(--bs-primary);
+        color: #fff;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="m-0 text-primary">Variables</h4>
+                    <a href="javascript:history.back()" class="btn btn-secondary"><i class="bx bx-left-arrow-alt"></i> Regresar</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs mb-3" id="variables-tabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-utilidad" role="tab">Utilidad</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-stock" role="tab">Stock mínimo</button></li>
+                    {% for l in listas %}
+                    <li class="nav-item"><button type="button" class="nav-link" id="tab-{{ l.pestana }}-btn" data-bs-toggle="tab" data-bs-target="#tab-{{ l.pestana }}" data-ancla="{{ l.pestana }}" role="tab">{{ l.titulo }}</button></li>
+                    {% endfor %}
+                </ul>
+
+                <div class="tab-content p-0 shadow-none">
+                <div class="tab-pane fade show active" id="tab-utilidad" role="tabpanel">
+                <div class="row g-3 align-items-center mb-3" id="variables-form" data-minimo="{{ margen_minimo }}">
+                    <div class="col-md-4">
+                        <div class="row align-items-center">
+                            <label class="col-auto form-label mb-0 text-uppercase" for="margen">Nueva utilidad (%)</label>
+                            <div class="col-5">
+                                <input type="number" step="0.01" min="0.01" max="99.99" class="form-control" id="margen" placeholder="Ej. 15">
+                                <div class="invalid-feedback">Mínimo {{ margen_minimo }}%.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="usar-redondeo">
+                            <label class="form-check-label" for="usar-redondeo">Redondear precio</label>
+                        </div>
+                        <div class="form-text mb-1">Con cada compra el precio se redondea solo a múltiplos de 0.10, partiendo de la utilidad que fije aquí.</div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="permitir-menor">
+                            <label class="form-check-label text-danger" for="permitir-menor">Permitir menos de {{ margen_minimo }}%</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="alcance" id="alcance-glob" value="global">
+                            <label class="form-check-label" for="alcance-glob">Aplicar cambios masivos</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="alcance" id="alcance-ind" value="individual" checked>
+                            <label class="form-check-label" for="alcance-ind">Aplicar cambios seleccionados</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive text-nowrap">
+                    <table id="variables-table" class="table table-bordered text-center w-100">
+                        <thead class="table-primary">
+                            <tr>
+                                <th><input type="checkbox" class="form-check-input" id="chk-todos"></th>
+                                <th>Producto</th>
+                                <th>Marca</th>
+                                <th>Modelo</th>
+                                <th>Costo (sin IGV)</th>
+                                <th>Utilidad actual</th>
+                                <th>Precio venta actual</th>
+                                <th>Nuevo precio venta</th>
+                                <th>Utilidad propuesta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in filas %}
+                            <tr data-id="{{ f.id }}">
+                                <td><input type="checkbox" class="form-check-input chk-fila" value="{{ f.id }}"></td>
+                                <td>{{ f.codigo }}</td>
+                                <td>{{ f.marca }}</td>
+                                <td>{{ f.modelo }}</td>
+                                <td>{{ f.costo }}</td>
+                                <td>{{ f.margen }}%</td>
+                                <td>
+                                    <div class="rounded border border-warning px-2 py-1" style="background:#fffbb8">
+                                        <strong>S/ {{ f.precio|floatformat:2 }}</strong><br><small>Inc. IGV</small><br>
+                                        <small class="text-primary">Utilidad S/ {{ f.utilidad_monto|floatformat:2 }} ({{ f.margen }}%)</small>
+                                    </div>
+                                </td>
+                                <td class="c-nuevo">-</td>
+                                <td class="c-margen text-primary fw-bold">-</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-end mt-3">
+                    <button type="button" class="btn btn-primary" id="btn-aplicar"><i class="bx bx-save"></i> Guardar</button>
+                </div>
+                </div>
+
+                <div class="tab-pane fade" id="tab-stock" role="tabpanel">
+                    <div class="row g-3 align-items-center mb-3">
+                        <div class="col-md-4">
+                            <div class="row align-items-center">
+                                <label class="col-auto form-label mb-0 text-uppercase" for="sm-valor">Nuevo stock mínimo</label>
+                                <div class="col-4">
+                                    <input type="number" step="1" min="0" max="9999" class="form-control" id="sm-valor" placeholder="Ej. 2">
+                                    <div class="invalid-feedback">Entero entre 0 y 9999.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="sm-alcance" id="sm-alcance-glob" value="global">
+                                <label class="form-check-label" for="sm-alcance-glob">Aplicar cambios masivos</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="sm-alcance" id="sm-alcance-ind" value="individual" checked>
+                                <label class="form-check-label" for="sm-alcance-ind">Aplicar cambios seleccionados</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive text-nowrap">
+                        <table id="stock-table" class="table table-bordered text-center w-100">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th><input type="checkbox" class="form-check-input" id="sm-chk-todos"></th>
+                                    <th>Producto</th>
+                                    <th>Marca</th>
+                                    <th>Modelo</th>
+                                    <th>Stock actual</th>
+                                    <th>Stock mínimo actual</th>
+                                    <th>Nuevo stock mínimo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for f in filas %}
+                                <tr data-id="{{ f.id }}">
+                                    <td><input type="checkbox" class="form-check-input sm-chk-fila" value="{{ f.id }}"></td>
+                                    <td>{{ f.codigo }}</td>
+                                    <td>{{ f.marca }}</td>
+                                    <td>{{ f.modelo }}</td>
+                                    <td>{{ f.stock_actual }}</td>
+                                    <td>{{ f.stock_minimo }}</td>
+                                    <td class="sm-nuevo text-primary fw-bold">-</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="text-end mt-3">
+                        <button type="button" class="btn btn-primary" id="sm-btn-guardar"><i class="bx bx-save"></i> Guardar</button>
+                    </div>
+                </div>
+
+                {% for l in listas %}
+                {% include 'tienda/_lista_opcion_tab.html' %}
+                {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    window.VARIABLES_URLS = {
+        preview: "{% url 'variables_preview' %}",
+        actualizar: "{% url 'variables_actualizar' %}"
+    };
+</script>
+<script src="{% static 'tienda/js/variables.js' %}"></script>
+<script src="{% static 'tienda/js/variables_stock.js' %}"></script>
+<script src="{% static 'tienda/js/variables_listas.js' %}?v=1"></script>
+{% endblock %}

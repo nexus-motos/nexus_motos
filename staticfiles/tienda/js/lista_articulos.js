@@ -1,9 +1,24 @@
 $(document).ready(function () {
-    $('#productos-table').DataTable({
+    // Filtro de pestañas: con = stock > 0, sin = stock 0, todos = sin filtro
+    let filtroStock = 'con';
+    $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+        if (settings.nTable.id !== 'productos-table' || filtroStock === 'todos') return true;
+        const stock = parseInt(settings.aoData[dataIndex].nTr.dataset.stock, 10) || 0;
+        return filtroStock === 'con' ? stock > 0 : stock <= 0;
+    });
+
+    const tabla = $('#productos-table').DataTable({
         responsive: true,
         pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
-        order: [[1, 'asc'], [2, 'asc'], ],
+        order: [[0, 'asc']],   // por código interno (ACC-0001, MOT-0001...)
+    });
+
+    $('#articulos-tabs .nav-link').on('click', function () {
+        $('#articulos-tabs .nav-link').removeClass('active');
+        $(this).addClass('active');
+        filtroStock = $(this).data('filtro');
+        tabla.draw();
     });
 });
 
@@ -11,8 +26,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    document.querySelectorAll(".toggle-estado").forEach(function (toggle) {
-        toggle.addEventListener("click", function (e) {
+    // Delegado: las filas filtradas/paginadas por DataTables no están en el DOM al cargar
+    $('#productos-table tbody').on('click', '.toggle-estado', function (e) {
             e.preventDefault();
 
             const switchTrigger = e.target;
@@ -21,8 +36,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const estado = switchTrigger.getAttribute("data-producto-estado") === "True";
 
             const mensaje = estado
-                ? `¿Deseas desactivar el artículo "${nombre}"?`
-                : `¿Deseas activar el artículo "${nombre}"?`;
+                ? `¿Deseas desactivar el producto "${nombre}"?`
+                : `¿Deseas activar el producto "${nombre}"?`;
 
             Swal.fire({
                 title: '¿Confirmar cambio de estado?',
@@ -96,7 +111,6 @@ document.addEventListener("DOMContentLoaded", function () {
                     });
                 }
             });
-        });
     });
 
 });

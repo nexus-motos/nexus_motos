@@ -1,0 +1,7 @@
+
+/* Galería de fotos del producto (galeria_articulo.js) */
+.foto-galeria img {
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    width: 100%;
+}

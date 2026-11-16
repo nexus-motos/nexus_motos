@@ -23,7 +23,7 @@
                 </div>
             </div>
             <div class="linea-divisoria d-none d-md-block"></div>
-            <img src="{% static 'tienda/img/' %}{{ producto.prod_imagen }}" alt="{{ producto.prod_modelo }}" class="imagen-moto mt-3 mt-md-0">
+            <img src="{{ producto.url_imagen }}" alt="{{ producto.prod_modelo }}" class="imagen-moto mt-3 mt-md-0">
         </div>
 
         <!-- Formulario -->

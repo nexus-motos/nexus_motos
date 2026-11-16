@@ -114,7 +114,7 @@
         <strong>Cliente:</strong> {{ venta.cliente.cliente_nombre }} {{ venta.cliente.cliente_paterno }} {{ venta.cliente.cliente_materno }}<br>
         <strong>RUC/DNI:</strong> {{ venta.cliente.cliente_nrodocumento }}<br>
         <strong>Teléfono:</strong> {{ venta.cliente.cliente_telefono }}<br>
-        <strong>Dirección:</strong> {{ venta.cliente.cliente_direccion }}</p>
+        <strong>Dirección:</strong> {{ venta.cliente.cliente_direccion|default_if_none:"-" }}</p>
     </div>
     <hr size="1px" color="black">
     <table class="tabla">
@@ -131,10 +131,10 @@
             <tr{% if forloop.first %} class="fila-primera"{% endif %}>
                 <td style="vertical-align: top;">{{ item.det_venta_cantidad }}</td>
                 <td style="width: 50%; text-align: left; vertical-align: top;">
-                    {{ item.prod.prod_codigo }} {{ item.prod.prod_marca }} {{ item.prod.prod_modelo }} {{ item.prod.prod_categoria|default_if_none:"" }}
+                    {{ item.prod.prod_tipo }} {{ item.prod.prod_marca }} {{ item.prod.prod_modelo }} {{ item.prod.prod_categoria|default_if_none:"" }}
+                    {% if item.variante_texto %}<br>{{ item.variante_texto }}{% endif %}
                     {% if item.series_texto %}<br>SERIE: {{ item.series_texto }}{% endif %}
                     {% if item.prod.prod_cilindrada %}<br>CILINDRADA: {{ item.prod.prod_cilindrada }}{% endif %}
-                    {% if item.prod.prod_tono %}<br>COLOR: {{ item.prod.prod_tono }}{% endif %}
                     {% if item.prod.prod_aniofabricacion %}<br>AÑO FABRICACIÓN: {{ item.prod.prod_aniofabricacion }}{% endif %}
                 </td>
                 <td style="vertical-align: top;">S/. {{ item.det_venta_precio_unitario }}</td>
@@ -181,6 +181,16 @@
             <td><strong>Forma de pago:</strong></td>
             <td>{{ venta.metodo_pago.metodo_pago_descrip }}</td>
         </tr>
+        <tr>
+            <td><strong>Monto efectivo:</strong></td>
+            <td>S/. {{ venta.venta_monto_efectivo|floatformat:2 }}</td>
+        </tr>
+        {% if venta.venta_monto_transferencia %}
+        <tr>
+            <td><strong>Monto transferencia:</strong></td>
+            <td>S/. {{ venta.venta_monto_transferencia|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
     </table>
 
     {% if financiamiento %}

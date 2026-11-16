@@ -2,8 +2,10 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_estilos.css' %}"> 
-{% endblock %} 
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_mejorado.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'tienda/css/anular_ingreso.css' %}?v=2">
+{% endblock %}
 
 {% block content %}
 <div class="row">
@@ -11,36 +13,49 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Detalle compra</h4>
+                <h4 class="m-0 me-2 text-primary">Detalle compra <small class="text-muted">N° {{ entrada.entrada_id }}</small></h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
+                            {% if not entrada.entrada_anulada %}
+                            <button type="button" class="btn btn-outline-danger btn-anular-ingreso"
+                                    data-url="{% url 'anular_ingreso' entrada.entrada_id %}" data-numero="{{ entrada.entrada_id }}">
+                                <span class="tf-icon bx bx-block bx-18px me-1"></span> Anular
+                            </button>
+                            {% endif %}
                             <a href="{% url 'lista_ingresos' %}" class="btn btn-secondary">
                                 <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
                             </a>
                         </div>
-                    </div>    
+                    </div>
                 </div>
               </div>
             </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-md-12">
-                        <h5><strong>Proveedor:</strong> {{ entrada.proveedor.proveedor_nombre }}</h5>
-                    </div>
+                {% csrf_token %}
+                {% if entrada.entrada_anulada %}
+                <div class="alert alert-danger banda-anulada" role="alert">
+                    <strong>COMPRA ANULADA</strong> el {{ entrada.entrada_anulada_fecha|date:"d/m/Y H:i" }}
+                    por {{ entrada.entrada_anulada_usuario.usuario_nombre }} {{ entrada.entrada_anulada_usuario.usuario_paterno }}.
+                    Motivo: {{ entrada.entrada_anulada_motivo }}
+                    <div class="small mt-1">Su efecto en el kardex y el stock fue revertido; los N° de chasis / motor de sus motos se eliminaron.</div>
                 </div>
+                {% endif %}
                 <div class="row">
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Proveedor:</strong> {{ entrada.proveedor.proveedor_nombre }}
+                    </div>
                     <div class="col-12 col-md-4 mb-2">
                         <strong>Tipo Documento:</strong> {{ entrada.tipo_doc_almacen.tipo_doc_almacen_descripcion }}
                     </div>
                     <div class="col-12 col-md-4 mb-2">
                         <strong>N° Documento:</strong> {{ entrada.entrada_num_doc }}
                     </div>
+                </div>
+                <div class="row">
                     <div class="col-12 col-md-4 mb-2">
                         <strong>IGV (%):</strong> {{ entrada.entrada_igv|floatformat:0 }}
                     </div>
-                </div>
-                <div class="row">
                     <div class="col-12 col-md-4 mb-2">
                         <strong>Usuario registrador:</strong> {{ entrada.usuario.usuario_nombre }} {{ entrada.usuario.usuario_paterno }}
                     </div>
@@ -51,103 +66,128 @@
                 <hr>
                 <div class="row">
                     <div class="col-md-12">
-                        <h5><strong>Artículos</strong></h5>
+                        <h5><strong>Productos</strong></h5>
                         <div class="table-responsive">
                             <table class="table table-bordered tblArticulos">
                                 <thead>
                                     <tr>
-                                        <th>Nombre</th>
-                                        <th>Modelo</th>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
                                         <th>Marca</th>
-                                        <th>Categoría</th>
-                                        <th>Cantidad</th>
-                                        <th>Precio</th>
-                                        <th>Subtotal</th>
-                                        <th>Gastos adic. x und</th>
-                                        <th>Costo neto x und</th>
+                                        <th>Modelo</th>
+                                        <th class="col-num">Cantidad</th>
+                                        {# Se muestra en el mismo modo en que se registró la compra (con o sin IGV) #}
+                                        <th class="col-num">Precio und <small class="d-block text-muted">({% if entrada.entrada_precio_con_igv %}con IGV{% else %}sin IGV{% endif %})</small></th>
+                                        <th class="col-num">Total <small class="d-block text-muted">({% if entrada.entrada_precio_con_igv %}con IGV{% else %}sin IGV{% endif %})</small></th>
+                                        <th class="col-espacio"></th>
+                                        <th>Series / variantes</th>
+                                        <th class="col-num">Gastos adicional x und</th>
+                                        <th class="col-num">Precio und + gasto adicional x und <small class="d-block text-muted">(sin IGV)</small></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for detalle in detalles %}
-                                    <tr>
-                                        <td> 
+                                    <tr class="fila-producto">
+                                        <td class="celda-tipo">
                                             <div class="d-flex align-items-center">
-                                                <img src="{% static 'tienda/img/' %}{{ detalle.prod.prod_imagen }}" alt="Foto" class="foto me-2">
-                                                <span>{{ detalle.prod.prod_nombre }}</span>
+                                                <img src="{{ detalle.prod.url_miniatura }}" alt="Foto" class="foto-mini me-2">
+                                                <span>{{ detalle.prod.prod_tipo }}</span>
                                             </div>
                                         </td>
-                                        <td>{{ detalle.prod.prod_modelo }}</td>
+                                        <td>{{ detalle.prod.prod_codigo_interno }}</td>
                                         <td>{{ detalle.prod.prod_marca }}</td>
-                                        <td>{{ detalle.prod.prod_categoria }}</td>
-                                        <td>{{ detalle.det_entrada_cantidad }}</td>
-                                        <td>S/ {{ detalle.det_entrada_precio_costo|floatformat:2 }}</td>
-                                        <td>S/ {{ detalle.det_entrada_sub_total|floatformat:2 }}</td>
-                                        <td class="text-nowrap" style="background:#fffde0;">
-                                            S/ {{ detalle.gastos_total|floatformat:2 }}
-                                            <button type="button" class="btn btn-sm btn-outline-secondary ms-1 btn-ver-gastos" data-target="gastos_{{ detalle.det_entrada_id }}">▼ ver</button>
+                                        <td>{{ detalle.prod.prod_modelo }}</td>
+                                        <td>
+                                            {% if not detalle.variantes %}{{ detalle.det_entrada_cantidad }}{% endif %}
+                                            {% if detalle.variantes %}
+                                            <table class="table table-sm table-borderless mb-0 tabla-variantes">
+                                                {% for v in detalle.variantes %}
+                                                <tr><td>{{ v.prod_var.prod_var_color }}{% if v.prod_var.prod_var_talla %} / {{ v.prod_var.prod_var_talla }}{% endif %}</td><td class="text-end">{{ v.cantidad }}</td></tr>
+                                                {% endfor %}
+                                            </table>
+                                            {% endif %}
                                         </td>
-                                        <td>S/ {{ detalle.costo_neto|floatformat:2 }}</td>
+                                        {% if entrada.entrada_precio_con_igv %}
+                                        <td>S/ {{ detalle.det_entrada_precio_costo|floatformat:2 }}</td>
+                                        <td>S/ {{ detalle.total_con_igv|floatformat:2 }}</td>
+                                        {% else %}
+                                        <td>S/ {{ detalle.precio_sin_igv|floatformat:2 }}</td>
+                                        <td>S/ {{ detalle.total_sin_igv|floatformat:2 }}</td>
+                                        {% endif %}
+                                        <td class="col-espacio"></td>
+                                        <td class="celda-series">
+                                            {% for s in detalle.series %}
+                                            <div class="unidad-serie">
+                                                <span class="badge-serie">Chasis {{ s.prod_ser_nro_chasis }}</span>
+                                                {% if s.prod_ser_nro_motor %}<span class="badge-serie">Motor {{ s.prod_ser_nro_motor }}</span>{% endif %}
+                                                {% if s.prod_var %}<span class="badge-serie">{{ s.prod_var.prod_var_color }}</span>{% endif %}
+                                            </div>
+                                            {% empty %}-{% endfor %}
+                                        </td>
+                                        <td class="celda-gastos">
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary btn-ver-gastos" data-target="gastos_{{ detalle.det_entrada_id }}">▼ mostrar</button>
+                                                <span>S/ {{ detalle.gastos_sin_igv|floatformat:2 }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="celda-gastos text-end">S/ {{ detalle.costo_neto|floatformat:2 }}</td>
                                     </tr>
-                                    <tr id="gastos_{{ detalle.det_entrada_id }}" style="display:none; background:#fffde0;">
-                                        <td colspan="9">
-                                            <div class="p-2" style="max-width:640px;">
-                                                <table class="table table-sm table-borderless mb-2" style="background:transparent;">
+                                    <tr id="gastos_{{ detalle.det_entrada_id }}" class="fila-gastos" style="display:none;">
+                                        <td colspan="11">
+                                            <div class="p-2">
+                                                <table class="table table-sm table-borderless mb-2 tabla-gastos">
                                                     <thead>
-                                                        <tr><th>Gastos por unidad</th><th class="text-end">Monto pagado</th><th class="text-end">Sin IGV</th><th></th></tr>
+                                                        <tr><th>Gastos por unidad</th><th class="text-end" style="width:150px;">Monto pagado</th><th class="text-end" style="width:110px;">Sin IGV</th></tr>
                                                     </thead>
                                                     <tbody>
                                                         <tr>
-                                                            <td>Servicios logísticos y notariales</td>
+                                                            <td>Servicios logísticos y notariales <span class="text-muted small">(incluye IGV)</span></td>
                                                             <td class="text-end">{{ detalle.det_entrada_serv_log_not_con_igv|floatformat:2 }}</td>
                                                             <td class="text-end">{{ detalle.det_entrada_serv_log_not_sin_igv|floatformat:2 }}</td>
-                                                            <td class="text-muted small">(incluye IGV)</td>
                                                         </tr>
                                                         <tr>
-                                                            <td>Tasas y derechos estatales</td>
+                                                            <td>Tasas y derechos estatales <span class="text-muted small">(inafecto IGV)</span></td>
                                                             <td class="text-end">{{ detalle.det_entrada_tasa_dere_esta|floatformat:2 }}</td>
                                                             <td class="text-end">{{ detalle.det_entrada_tasa_dere_esta|floatformat:2 }}</td>
-                                                            <td class="text-muted small">(inafecto)</td>
                                                         </tr>
                                                         <tr>
-                                                            <td>Acondicionamiento</td>
+                                                            <td>Acondicionamiento <span class="text-muted small">(sin IGV)</span></td>
                                                             <td class="text-end">{{ detalle.det_entrada_acond|floatformat:2 }}</td>
                                                             <td class="text-end">{{ detalle.det_entrada_acond|floatformat:2 }}</td>
-                                                            <td class="text-muted small">(sin IGV)</td>
                                                         </tr>
                                                         <tr class="fw-bold border-top">
                                                             <td></td>
                                                             <td class="text-end">{{ detalle.gastos_total|floatformat:2 }}</td>
                                                             <td class="text-end">{{ detalle.gastos_sin_igv|floatformat:2 }}</td>
-                                                            <td></td>
                                                         </tr>
                                                     </tbody>
                                                 </table>
-                                                <div class="fw-bold">COSTO NETO x UND = Precio sin IGV {{ detalle.precio_sin_igv|floatformat:2 }} + Gastos sin IGV {{ detalle.gastos_sin_igv|floatformat:2 }} = {{ detalle.costo_neto|floatformat:2 }}</div>
+                                                <div class="text-end">IGV gasto adicional x und. <strong class="ms-3">{{ detalle.igv_gasto|floatformat:2 }}</strong></div>
                                             </div>
                                         </td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
+                                {# Pie con las mismas columnas: los totales terminan en "Total" y el resumen ocupa Gastos / Precio + gasto #}
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="7" class="text-end align-top">
+                                            <p class="mb-1">Sub Total: <strong>S/ {{ entrada.entrada_subtotal|floatformat:2 }}</strong></p>
+                                            <p class="mb-1">IGV ({{ entrada.entrada_igv|floatformat:0 }}%): <strong>S/ {{ entrada.entrada_costo_igv|floatformat:2 }}</strong></p>
+                                            <p class="mb-1">Total: <strong>S/ {{ entrada.entrada_costo_total|floatformat:2 }}</strong></p>
+                                        </td>
+                                        <td colspan="2"></td>
+                                        <td colspan="2" class="align-top">
+                                            <div class="p-2 rounded text-end small resumen-costo">
+                                                <p class="mb-1">Costo total real: <strong>S/ {{ resumen.costo_neto_real|floatformat:2 }}</strong></p>
+                                                <p class="mb-1">IGV gastos adicionales: <strong>S/ {{ resumen.igv_gastos|floatformat:2 }}</strong></p>
+                                                <p class="mb-0">IGV recuperable total (crédito fiscal): <strong>S/ {{ resumen.igv_recuperable|floatformat:2 }}</strong></p>
+                                            </div>
+                                            <div class="text-end text-muted small fst-italic mt-1">Resumen de costo real (no es parte de la factura/boleta)</div>
+                                        </td>
+                                    </tr>
+                                </tfoot>
                             </table>
-                        </div>
-                        <div class="row mt-3 g-3">
-                            <div class="col-md-7">
-                                <div class="border border-dashed rounded p-3" style="border-style: dashed !important;">
-                                    <h6 class="mb-3">Resumen de costo real <small class="text-muted">(no es parte de la factura/boleta)</small></h6>
-                                    <table class="table table-sm table-borderless mb-2">
-                                        <tr><td>Valor de compra sin IGV</td><td class="text-end">S/ {{ resumen.valor_compra|floatformat:2 }}</td></tr>
-                                        <tr><td>+ Gastos con IGV (sin IGV)</td><td class="text-end">S/ {{ resumen.gastos_con_igv|floatformat:2 }}</td></tr>
-                                        <tr><td>+ Tasas y gastos sin IGV</td><td class="text-end">S/ {{ resumen.tasas_gastos|floatformat:2 }}</td></tr>
-                                        <tr class="fw-bold border-top"><td>= COSTO NETO REAL</td><td class="text-end">S/ {{ resumen.costo_neto_real|floatformat:2 }}</td></tr>
-                                    </table>
-                                    <div>IGV recuperable (crédito fiscal): <strong>S/ {{ resumen.igv_recuperable|floatformat:2 }}</strong></div>
-                                </div>
-                            </div>
-                            <div class="col-md-5 text-end">
-                                <p><strong>Sub Total:</strong> S/ {{ entrada.entrada_subtotal|floatformat:2 }}</p>
-                                <p><strong>IGV:</strong> S/ {{ entrada.entrada_costo_igv|floatformat:2 }}</p>
-                                <p><strong>Total:</strong> S/ {{ entrada.entrada_costo_total|floatformat:2 }}</p>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -158,13 +198,15 @@
 {% endblock%}
 
 {% block javascript %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="{% static 'tienda/js/anular_ingreso.js' %}?v=2"></script>
 <script>
   document.querySelectorAll('.btn-ver-gastos').forEach(function (btn) {
     btn.addEventListener('click', function () {
       const fila = document.getElementById(btn.dataset.target);
       const abierto = fila.style.display !== 'none';
       fila.style.display = abierto ? 'none' : '';
-      btn.textContent = abierto ? '▼ ver' : '▲ ocultar';
+      btn.textContent = abierto ? '▼ mostrar' : '▲ ocultar';
     });
   });
 </script>

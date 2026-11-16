@@ -4,6 +4,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/lista_usuarios_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
 {% endblock %}
 
 {% block content %}
@@ -20,40 +22,127 @@
                                 <i class="bx bx-plus-circle"></i> Agregar
                             </a>
                         </div>
-                    </div>    
+                    </div>
                 </div>
               </div>
             </div>
             <div class="card-body">
+                {# Empleados y clientes van en tablas separadas #}
+                <ul class="nav nav-pills mb-3" id="grupos-tabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-grupo="empleados">Empleados ({{ empleados|length }})</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-grupo="clientes">Clientes ({{ clientes|length }})</button></li>
+                </ul>
+                <ul class="nav nav-tabs mb-3" id="usuarios-tabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-filtro="activo">Activo</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="inactivo">Inactivo</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="todos">Todos</button></li>
+                </ul>
+
                 <div class="row">
-                    <div class="col-12 mb-4 order-0">
-                        <div class="table-responsive text-nowrap">
-                            <table id="usuarios-table" class="table table-bordered text-center w-100">
-                                <thead class="table-primary">
+                    <div class="col-12 mb-4 order-0" id="grupo-empleados">
+                        <div class="table-responsive">
+                            <table id="empleados-table" class="table tabla-mov w-100">
+                                <thead>
                                     <tr role="row">
-                                        <th class="text-center">Tipo documento</th>
-                                        <th class="text-center">Nro. documento</th>
-                                        <th class="text-center">Nombre</th>
-                                        <th class="text-center">Ap. Paterno</th>
-                                        <th class="text-center">Ap. Materno</th>
-                                        <th class="text-center">Usuario</th>
-                                        <th class="text-center">Email</th>
-                                        <th class="text-center">Acciones</th>
+                                        <th>Tipo documento</th>
+                                        <th>Nro. documento</th>
+                                        <th>Nombre</th>
+                                        <th>Ap. Paterno</th>
+                                        <th>Ap. Materno</th>
+                                        <th>Usuario</th>
+                                        <th>Email</th>
+                                        <th>Tipo de usuario</th>
+                                        <th>Cargo</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="table-border-bottom-0">
-                                    {% for usuario in usuarios %}
-                                    <tr>
-                                        <td>{{ usuario.usuario_tipodocumento }}</td>
-                                        <td>{{ usuario.usuario_nrodocumento }}</td>
-                                        <td>{{ usuario.usuario_nombre }}</td>
-                                        <td>{{ usuario.usuario_paterno }}</td>
-                                        <td>{{ usuario.usuario_materno }}</td>
-                                        <td>{{ usuario.username }}</td>
-                                        <td>{{ usuario.usuario_email }}</td>
+                                <tbody>
+                                    {% for usuario in empleados %}
+                                    <tr data-estado="{% if usuario.is_active %}1{% else %}0{% endif %}">
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_tipodocumento }}</span><span class="mov-sub">Tipo documento</span></td>
+                                        <td><span class="mov-numdoc">{{ usuario.usuario_nrodocumento }}</span><span class="mov-sub">Nro. documento</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_nombre }}</span><span class="mov-sub">Nombre</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_paterno }}</span><span class="mov-sub">Ap. paterno</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_materno }}</span><span class="mov-sub">Ap. materno</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.username }}</span><span class="mov-sub">Usuario</span></td>
+                                        <td class="no-mayus"><span class="mov-prod-tipo">{{ usuario.usuario_email }}</span><span class="mov-sub">Email</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.tipo_usuario.tipo_usuario_descrip }}</span><span class="mov-sub">Tipo de usuario</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.cargo.cargo_emp_descrip }}</span><span class="mov-sub">Cargo</span></td>
+                                        <td>
+                                            <label class="switch">
+                                                <input type="checkbox"
+                                                    class="toggle-estado"
+                                                    data-usuario-id="{{ usuario.id }}"
+                                                    data-usuario-nombre="{{ usuario.username }}"
+                                                    data-usuario-estado="{{ usuario.is_active }}"
+                                                    {% if usuario.is_active %}checked{% endif %}
+                                                    {% if usuario.id == request.user.id %}disabled{% endif %}>
+                                                <span class="slider"
+                                                    {% if usuario.id == request.user.id %}title="No puedes desactivar tu propia cuenta"{% endif %}>
+                                                    <span class="text-on">ON</span>
+                                                    <span class="text-off">OFF</span>
+                                                </span>
+                                            </label>
+                                            <span class="mov-sub">Estado</span>
+                                        </td>
                                         <td>
                                             <a href="{% url 'detalle_usuario' usuario.id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
+                                            {% if usuario.is_active %}
                                             <a href="{% url 'editar_usuario' usuario.id %}" class="btn btn-sm btn-icon btn-outline-success" title="Editar"><i class="bx bx-pencil"></i></a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {# Clientes de la tienda online: sin tipo ni cargo (son siempre Cliente / Sin_cargo) y sin "Editar" (administran su perfil en la tienda) #}
+                    <div class="col-12 mb-4 order-0 d-none" id="grupo-clientes">
+                        <div class="table-responsive">
+                            <table id="clientes-table" class="table tabla-mov w-100">
+                                <thead>
+                                    <tr role="row">
+                                        <th>Tipo documento</th>
+                                        <th>Nro. documento</th>
+                                        <th>Nombre</th>
+                                        <th>Ap. Paterno</th>
+                                        <th>Ap. Materno</th>
+                                        <th>Usuario</th>
+                                        <th>Email</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for usuario in clientes %}
+                                    <tr data-estado="{% if usuario.is_active %}1{% else %}0{% endif %}">
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_tipodocumento }}</span><span class="mov-sub">Tipo documento</span></td>
+                                        <td><span class="mov-numdoc">{{ usuario.usuario_nrodocumento }}</span><span class="mov-sub">Nro. documento</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_nombre }}</span><span class="mov-sub">Nombre</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_paterno }}</span><span class="mov-sub">Ap. paterno</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.usuario_materno }}</span><span class="mov-sub">Ap. materno</span></td>
+                                        <td><span class="mov-prod-tipo">{{ usuario.username }}</span><span class="mov-sub">Usuario</span></td>
+                                        <td class="no-mayus"><span class="mov-prod-tipo">{{ usuario.usuario_email }}</span><span class="mov-sub">Email</span></td>
+                                        <td>
+                                            <label class="switch">
+                                                <input type="checkbox"
+                                                    class="toggle-estado"
+                                                    data-usuario-id="{{ usuario.id }}"
+                                                    data-usuario-nombre="{{ usuario.username }}"
+                                                    data-usuario-estado="{{ usuario.is_active }}"
+                                                    {% if usuario.is_active %}checked{% endif %}>
+                                                <span class="slider">
+                                                    <span class="text-on">ON</span>
+                                                    <span class="text-off">OFF</span>
+                                                </span>
+                                            </label>
+                                            <span class="mov-sub">Estado</span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'detalle_usuario' usuario.id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -73,6 +162,6 @@
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/js/dataTables.buttons.min.js' %}"></script>
-<!-- <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> -->
-<script src="{% static 'tienda/js/lista_usuarios.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="{% static 'tienda/js/lista_usuarios.js' %}?v=2"></script>
 {% endblock %}

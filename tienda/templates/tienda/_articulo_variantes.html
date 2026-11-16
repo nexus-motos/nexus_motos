@@ -1,0 +1,45 @@
+{# Sección "Variantes" del formulario de artículo (alta y edición). El JS (variantes_articulo.js) muestra solo lo que aplica al grupo. #}
+{% with vis=form.var_visibilidad %}
+<div id="variantes-config" class="col-12 mt-3" data-grupo="{{ form.grupo_inicial|default:'' }}">
+    <h5 class="text-primary mb-1">Variantes</h5>
+    <small class="text-muted d-block mb-3">El stock se diferenciará por estas características. Cada combinación recibe su propio código.</small>
+
+    <div id="var-colores" class="mb-3{% if not vis.colores %} d-none{% endif %}">
+        <label class="form-label fw-semibold d-block">Colores <small class="text-muted fw-normal">(elige al menos uno)</small></label>
+        <div class="d-flex flex-wrap gap-3">
+            {% for opcion in form.var_colores %}
+            <div class="form-check mb-0">
+                {{ opcion.tag }}
+                <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+            </div>
+            {% endfor %}
+        </div>
+        {% if not form.var_colores.field.choices %}
+            <small class="text-danger">No hay colores activos. Agrégalos en Configuración → Variables → Colores.</small>
+        {% else %}
+            <small class="text-muted">¿Falta un color? Agrégalo en Configuración → Variables → Colores.</small>
+        {% endif %}
+    </div>
+
+    {# Solo accesorios: la talla es opcional (las motos no llevan talla) #}
+    <div id="var-usa" class="mb-3{% if not vis.usa %} d-none{% endif %}">
+        <div class="form-check">
+            {{ form.prod_usa_talla }}
+            <label class="form-check-label fw-semibold" for="{{ form.prod_usa_talla.id_for_label }}">Talla <small class="text-muted fw-normal">(opcional)</small></label>
+        </div>
+    </div>
+
+    <div id="var-tallas" class="mb-3{% if not vis.tallas %} d-none{% endif %}">
+        <label class="form-label fw-semibold d-block">Tallas</label>
+        <div class="d-flex flex-wrap gap-3">
+            {% for opcion in form.var_tallas %}
+            <div class="form-check mb-0">
+                {{ opcion.tag }}
+                <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+            </div>
+            {% endfor %}
+        </div>
+        <small class="text-muted">¿Falta una talla? Agrégala en Configuración → Variables → Tallas.</small>
+    </div>
+</div>
+{% endwith %}

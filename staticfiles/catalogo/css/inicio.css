@@ -1,91 +1,170 @@
-.color-section {
-  background-color: #10172a;
+/* Página de inicio del catálogo */
+
+/* Fondo claro solo en esta página (el resto del catálogo sigue oscuro) */
+.main-section { background-color: #fff; padding-top: 0 !important; padding-bottom: 0 !important; }
+body { padding-top: 62px; }
+
+.cont-footer { margin: 0; width: 100%; }   /* aquí .main-section no tiene relleno lateral */
+
+.main-section { padding-left: 0 !important; padding-right: 0 !important; }
+
+.inicio {
+    margin: 0;
+    color: #2b2f45;
 }
-.big-box {
-    height: 100%;
-    width: 90%;
-    display: flex;
-    align-items: flex-end; /* posiciona el contenido en la parte inferior */
-    justify-content: flex-start; /* posiciona el texto a la izquierda */
-    padding: 30px;
-    margin: 10px;
-    font-size: 2rem;
-    font-weight: bold;
-    background-color: #505463;
-    border-radius: 10px;
-    transition: all 0.3s ease;
-    cursor: pointer;
-    color: white;
+
+/* Tarjetas de producto del inicio: fondo blanco en el recuadro de la imagen (en los listados sigue gris claro) */
+.inicio .producto-card .producto-img { background: #fff; }
+
+/* ---------- Carrusel ---------- */
+.carrusel img {
+    width: 100%;
+    aspect-ratio: 1920 / 560;   /* proporción de los banners (Configuración → Imágenes recorta a 1920 x 560) */
+    min-height: 180px;
+    object-fit: cover;
+    display: block;
+}
+
+.inicio-cuerpo {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1rem 2rem;
+}
+
+/* ---------- Tarjetas de catálogo ---------- */
+.categorias {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem;
+    margin: 2.5rem auto;
+    max-width: 900px;
+}
+
+.categoria {
+    position: relative;
+    height: 230px;
+    border-radius: 16px;
+    overflow: hidden;
     background-size: cover;
     background-position: center;
-    background-repeat: no-repeat;
-    position: relative;
-}
-
-.big-box:hover {
-    background-color: #63687a;
-    transform: scale(1.02);
-}
-
-.box-container {
-    height: 80%;
-    width: 100%;
-    align-items: center;
-}
-
-/* Opcional: para hacer que el texto tenga fondo oscuro con transparencia */
-.big-box span {
-    background-color: rgba(0, 0, 0, 0.5);
-    padding: 10px;
-    border-radius: 5px;
-}
-
-@media (min-width: 768px) {
-  .inicio-accion {
-    height: 100%;
-  }
-}
-
-/*.servicio-banner {
-    background-color: #514c6a;
-    color: white;
-    height: 200px;
+    color: #fff;
     display: flex;
-    justify-content: center;
+    align-items: flex-end;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(20, 24, 60, 0.18);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.categoria:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgba(20, 24, 60, 0.28);
+    color: #fff;
+}
+
+.categoria-velo {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(16, 23, 42, 0.85) 0%, rgba(16, 23, 42, 0.1) 65%);
+}
+
+.categoria-texto { position: relative; padding: 1.25rem 1.5rem; }
+.categoria-texto h3 { color: #fff; font-size: 1.35rem; margin-bottom: 0.15rem; }
+.categoria-texto p { margin: 0 0 0.5rem; font-size: 0.9rem; opacity: 0.9; }
+.categoria-link { font-weight: 600; font-size: 0.9rem; }
+.categoria-link i { vertical-align: middle; transition: transform 0.2s ease; }
+.categoria:hover .categoria-link i { transform: translateX(4px); }
+
+/* ---------- Secciones ---------- */
+.seccion { margin-top: 2.5rem; }
+
+.seccion-titulo {
+    display: flex;
     align-items: center;
-    font-size: 2rem;
-}*/
-.catalogo-opciones {
-  height: calc(100vh - 130px) !important;
+    gap: 1.25rem;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: #2b2f45;
+    margin-bottom: 1.25rem;
 }
 
-.servicio-tecnico {
-  min-height: 330px;
-  background: url('/static/catalogo/img/fondo-servicio.jpg') no-repeat center center;
-  background-size: cover;
+.seccion-titulo::before,
+.seccion-titulo::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #c9cde0;
 }
 
-.servicio-texto h2 {
-  font-size: 2.5rem;
-  color: #fff !important;
+.seccion-ver-mas { text-align: right; }
+.seccion-ver-mas a { font-weight: 600; color: #696cff; text-decoration: none; }
+.seccion-ver-mas a:hover { color: #323390; }
+.seccion-ver-mas i { vertical-align: middle; }
+
+/* Sobre fondo claro las tarjetas necesitan borde/sombra suave */
+.inicio .producto-card { box-shadow: 0 2px 10px rgba(50, 51, 144, 0.12); }
+.inicio .producto-card:hover { box-shadow: 0 12px 24px rgba(50, 51, 144, 0.22); }
+
+/* ---------- Contacto ---------- */
+.contacto {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 1.5rem;
+    align-items: center;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2rem;
+    border-radius: 16px;
+    background: #20203a;
+    color: #fff;
 }
 
-.marcas {
-    background-color: rgb(50, 51, 144) !important;  
+.contacto h3 { color: #fff; font-size: 1.9rem; margin-bottom: 1.25rem; }
+
+.contacto-datos p {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.95rem;
 }
 
-.color-title-w {
-    color: #fff !important;
+.contacto-datos i { font-size: 1.5rem; line-height: 1; color: #a9abff; }
+.contacto-datos a { color: #fff; text-decoration: none; }
+.contacto-datos a:hover { text-decoration: underline; }
+.contacto-datos small { opacity: 0.8; }
+
+.contacto-mapa {
+    background: #ececf1;
+    border-radius: 14px;
+    padding: 1.5rem 1rem;
+    text-align: center;
 }
 
-.logo-marca {
-    height: 60px; /* ajusta según tus necesidades */
-    object-fit: contain;
-    transition: transform 0.3s ease;
+.contacto-mapa > img { max-width: 170px; width: 100%; margin-bottom: 1rem; }
+
+.btn-mapa {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 1rem;
+    background: #fff;
+    border: 1px solid #d6d8e6;
+    border-radius: 8px;
+    color: #2b2f45;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: box-shadow 0.2s ease;
 }
 
-.logo-marca:hover {
-    transform: scale(1.1);
+.btn-mapa:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); color: #2b2f45; }
+
+/* ---------- Móvil ---------- */
+@media (max-width: 767px) {
+    .categorias { grid-template-columns: 1fr; margin: 1.5rem auto; }
+    .categoria { height: 180px; }
+    .contacto { grid-template-columns: 1fr; padding: 1.25rem; }
+    .contacto h3 { font-size: 1.5rem; }
+    .seccion-titulo { font-size: 1.15rem; }
 }
-
-

@@ -1,0 +1,212 @@
+/* Estilo de "Registrar nueva salida". Se carga después de agregar_salida_estilos.css.
+   Mismo lenguaje visual que "Registrar nueva compra". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta principal ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Datos del documento ---------- */
+#formSalida .form-group label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#formSalida .form-control,
+#formSalida .form-select {
+  border-radius: 10px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+#formSalida .form-control:focus,
+#formSalida .form-select:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+/* Tipo / N° documento / IGV y motivo como un panel suave */
+#formSalida > .row.g-3:nth-of-type(1),
+#formSalida > .row.g-3:nth-of-type(2) {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.5rem 0.25rem 0;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+#formSalida > .row.g-3:nth-of-type(1) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#formSalida > .row.g-3:nth-of-type(2) {
+  margin-bottom: 1.25rem;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* ---------- Agregar productos / título de la tabla ---------- */
+#formSalida .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+#formSalida h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#formSalida h4::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* ---------- Tabla "Productos seleccionados" ---------- */
+#tablaArticulos {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+#tablaArticulos.table-bordered > :not(caption) > * > * {
+  border-width: 0 0 1px 0;
+  border-color: var(--pr-borde);
+}
+
+#tablaArticulos > thead > tr > th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  background: var(--pr-suave-2);
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--pr-borde);
+}
+
+#tablaArticulos > tbody > tr > td {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  vertical-align: middle;
+  text-align: center;
+}
+
+#tablaArticulos > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+#tablaArticulos > tbody > tr:hover > td {
+  background: var(--pr-suave);
+}
+
+/* Columna "Tipo": miniatura + nombre del tipo, alineados a la izquierda */
+#tablaArticulos td.celda-tipo {
+  text-align: left;
+}
+
+#tablaArticulos .foto-mini {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--pr-borde);
+  background: #fff;
+}
+
+#tablaArticulos td input.form-control {
+  border-radius: 8px;
+  text-align: center;
+}
+
+#tablaArticulos td input.form-control:not(.is-invalid) {
+  border-color: var(--pr-borde);
+}
+
+/* Botón quitar: redondo y discreto hasta que se pasa el mouse */
+#tablaArticulos td:last-child .btn-danger {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fdecec;
+  border-color: #fdecec;
+  color: #d92d20;
+  box-shadow: none;
+}
+
+#tablaArticulos td:last-child .btn-danger:hover {
+  background: #d92d20;
+  border-color: #d92d20;
+  color: #fff;
+}
+
+/* ---------- Totales ---------- */
+#formSalida .mt-3.text-end {
+  padding: 0.5rem 0.25rem 0;
+}
+
+#formSalida .mt-3.text-end p {
+  margin-bottom: 0.25rem;
+  color: var(--pr-texto-tenue);
+}
+
+#formSalida .mt-3.text-end p strong {
+  color: #1f2a44;
+}
+
+#formSalida .mt-3.text-end #totalSalida {
+  font-size: 1.2rem;
+}
+
+#formSalida .mt-3.text-end p:last-of-type {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--pr-borde);
+}
+
+/* ---------- Guardar ---------- */
+#formSalida .mt-4.text-end .btn-primary {
+  padding: 0.6rem 1.6rem;
+  font-size: 1rem;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 {
+    border-radius: 12px;
+  }
+}

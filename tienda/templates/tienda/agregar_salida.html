@@ -3,7 +3,8 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
-<link rel="stylesheet" href="{% static 'tienda/css/agregar_salida_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/agregar_salida_estilos.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'tienda/css/agregar_salida_mejorado.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
@@ -72,25 +73,25 @@
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProductos">
-                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Artículos
+                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Productos
                                 </button>
                               </div>
                             </div>
 
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
-                                <h4>Artículos seleccionados</h4>
+                                <h4>Productos seleccionados</h4>
                                 <div class="table-responsive">
                                   <table class="table table-bordered" id="tablaArticulos">
                                     <thead>
                                       <tr>
-                                        <th>Nombre</th>
-                                        <th>Modelo</th>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
                                         <th>Marca</th>
-                                        <th>Categoría</th>
+                                        <th>Modelo</th>
                                         <th>Cantidad</th>
-                                        <th>Precio</th>
-                                        <th>Subtotal</th>
+                                        <th>Precio und <small class="d-block text-muted">(sin IGV)</small></th>
+                                        <th>Total <small class="d-block text-muted">(sin IGV)</small></th>
                                         <th></th>
                                       </tr>
                                     </thead>
@@ -118,11 +119,14 @@
 </div>
 
 <!-- Modal de productos -->
+{# Variantes activas de cada producto con su stock (selector de color/talla en el modal) #}
+{{ variantes_salida|json_script:"variantes-data" }}
+
 <div class="modal fade" id="modalProductos" data-bs-backdrop="static" tabindex="-1">
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Seleccionar artículos</h5>
+        <h5 class="modal-title">Seleccionar productos</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -144,22 +148,24 @@
                 <tbody id="listaProductos">
                   {% for p in productos %}
                   <tr id="prod_{{ p.prod_id }}">
-                    <td><img src="{% static 'tienda/img/' %}{{ p.prod_imagen }}" width="50"></td>
+                    <td><img src="{{ p.url_miniatura }}" width="50"></td>
                     <td>{{ p.prod_nombre }}</td>
                     <td>{{ p.prod_modelo }}</td>
                     <td>{{ p.prod_marca }}</td>
-                    <td>{{ p.prod_categoria }}</td>
+                    <td>{{ p.prod_categoria|default_if_none:"-" }}</td>
                     <td>{{ p.tblkardex.kardex_stock_actual|default:"0" }}</td>
                     <td>
                       <button type="button" class="btn btn-sm btn-{% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %}danger{% else %}success{% endif %}"
                         onclick="agregarArticulo(
                         {{ p.prod_id }},
-                        '{{ p.prod_nombre|escapejs }}',
-                        '{{ p.prod_modelo|escapejs }}',
+                        '{{ p.prod_tipo|escapejs }}',
+                        '{{ p.prod_codigo_interno|escapejs }}',
                         '{{ p.prod_marca|escapejs }}',
-                        '{{ p.prod_categoria|escapejs }}',
+                        '{{ p.prod_modelo|escapejs }}',
+                        '{{ p.url_miniatura|escapejs }}',
                         {{ p.tblkardex.kardex_stock_actual|default:0 }},
-                        {{ p.tblkardex.kardex_precio_vigente|default:"0.00" }}
+                        {{ p.tblkardex.kardex_precio_vigente|default:"0.00" }},
+                        varianteElegida({{ p.prod_id }})
                         )"
                         {% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %} disabled {% endif %}
                       >+</button>
@@ -182,5 +188,6 @@
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/js/dataTables.buttons.min.js' %}"></script>
-<script src="{% static 'tienda/js/agregar_salida.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="{% static 'tienda/js/agregar_salida.js' %}?v=5"></script>
 {% endblock %}

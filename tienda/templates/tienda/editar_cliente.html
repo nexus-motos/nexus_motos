@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<!-- <link rel="stylesheet" href="{% static 'tienda/css/agregar_cliente_estilos.css' %}"> -->
+<link rel="stylesheet" href="{% static 'tienda/css/agregar_cliente_mejorado.css' %}?v=1">
 {% endblock %} 
 
 {% block content %}
@@ -26,7 +26,7 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <form method="post" enctype="multipart/form-data">
+                        <form id="formRegistro" method="post" enctype="multipart/form-data">
                             {% csrf_token %}
                             <div class="row g-3">
                                 <!-- Mostrar errores de formulario si existen -->

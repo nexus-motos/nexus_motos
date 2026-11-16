@@ -11,6 +11,13 @@
         background-color: #eceef1;
         cursor: not-allowed;
     }
+    /* El texto de "OTROS" solo se muestra con OTROS marcado (solo CSS: este bloque también se inyecta por AJAX en un modal) */
+    .suministro-grupo .suministro-otros {
+        display: none;
+    }
+    .suministro-grupo:has(input[value="OTROS"]:checked) .suministro-otros {
+        display: block;
+    }
 </style>
 <div class="col-md-6">
     <label for="id_proveedor_ruc"class="form-label fw-semibold">RUC <span class="text-danger">*</span></label>
@@ -58,9 +65,19 @@
     <label for="id_proveedor_cta_bco" class="form-label fw-semibold">Número de cuenta bancaria</label>
     {{ form.proveedor_cta_bco }}
 </div>
-<div class="col-md-6">
-    <label for="id_proveedor_categoria" class="form-label fw-semibold">Categoría (productos)</label>
-    {{ form.proveedor_categoria }}
+<div class="col-md-6 suministro-grupo">
+    <label class="form-label fw-semibold d-block">Tipo de suministro</label>
+    <div class="d-flex flex-wrap gap-3">
+        {% for opcion in form.suministro_tipos %}
+        <div class="form-check mb-0">
+            {{ opcion.tag }}
+            <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="suministro-otros mt-2">
+        {{ form.suministro_otros }}
+    </div>
 </div>
 <div class="col-md-6">
     <label for="id_proveedor_descripcion" class="form-label fw-semibold">Descripción</label>

@@ -4,6 +4,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/agregar_ingresos_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/agregar_ingresos_mejorado.css' %}?v=7">
 {% endblock %}
 
 {% block content %}
@@ -12,7 +13,7 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Registrar nueva entrada</h4>
+                <h4 class="m-0 me-2 text-primary">Registrar nueva compra</h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
@@ -45,11 +46,17 @@
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
                                 <div class="form-group">
                                   <label for="proveedor">Proveedor:</label>
+                                  {# Buscar por RUC: selecciona al proveedor en la lista de abajo #}
+                                  <div class="input-group mb-1">
+                                    <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                    <input type="text" class="form-control" id="buscarProveedorRuc" placeholder="Buscar por RUC" maxlength="11" inputmode="numeric" autocomplete="off">
+                                  </div>
+                                  <small id="resultadoBusquedaProveedor" class="d-block mb-2"></small>
                                   <div class="input-group">
                                     <select class="form-control"  id="proveedor" name="proveedor_id"  required>
                                       <option value="">-- Seleccione --</option>
                                       {% for prov in proveedores %}
-                                        <option value="{{ prov.proveedor_id }}">{{ prov.proveedor_nombre }}</option>
+                                        <option value="{{ prov.proveedor_id }}" data-ruc="{{ prov.proveedor_ruc }}">{{ prov.proveedor_nombre }}</option>
                                       {% endfor %}
                                     </select>
                                     <button type="button" class="btn btn-outline-primary" id="btnAgregarProveedor"  data-url="{% url 'agregar_proveedor' %}">
@@ -88,52 +95,64 @@
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProductos">
-                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Artículos
+                                  <span class="tf-icon bx bx-plus bx-18px me-1"></span> Agregar Productos
                                 </button>
                               </div>
                             </div>
 
                             <div class="row g-3">
                               <div class="col-sm-12 col-md-12 col-lg-12 mb-3">
-                                <h4>Artículos seleccionados</h4>
+                                <h4>Productos seleccionados</h4>
                                 <div class="table-responsive">
                                   <table class="table table-bordered" id="tablaArticulos">
                                     <thead>
                                       <tr>
-                                        <th>Nombre</th>
-                                        <th>Modelo</th>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
                                         <th>Marca</th>
-                                        <th>Categoría</th>
-                                        <th>Cantidad</th>
-                                        <th>Precio</th>
-                                        <th>Serie(s)</th>
-                                        <th>Subtotal</th>
-                                        <th>Gastos adic. x und</th>
-                                        <th>Costo neto x und</th>
-                                        <th></th>
+                                        <th>Modelo</th>
+                                        <th class="col-num">Cantidad</th>
+                                        <th class="col-num">Precio und
+                                          <div class="form-check form-switch th-switch" title="Cambiar entre precio con IGV y sin IGV">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="switchConIgv" checked>
+                                            <label class="form-check-label" for="switchConIgv" id="lblSwitchIgv">Con IGV</label>
+                                          </div>
+                                        </th>
+                                        <th class="col-num">Importe <small class="d-block text-muted" id="lblImporteIgv">(con IGV)</small></th>
+                                        <th class="col-espacio"></th>
+                                        <th>Series / variantes</th>
+                                        <th class="col-num">Precio und <small class="d-block text-muted" id="lblPrecioCalcIgv">(sin IGV)</small></th>
+                                        <th class="col-num">Gastos adicional x und</th>
+                                        <th class="col-num">Precio und + gasto adicional x und <small class="d-block text-muted">(sin IGV)</small></th>
+                                        <th class="col-quitar"></th>
                                       </tr>
                                     </thead>
                                     <tbody></tbody>
+                                    {# Pie con las mismas columnas: los totales terminan en "Total" y el resumen ocupa Gastos / Precio + gasto / quitar #}
+                                    <tfoot>
+                                      <tr>
+                                        <td colspan="7" class="text-end align-top">
+                                          <p class="mb-1">Sub Total: <strong>S/ <span id="subtotalEntrada">0.00</span></strong></p>
+                                          <p class="mb-1">IGV (<span id="igvValorEntrada">18</span>%): <strong>S/ <span id="igvEntrada">0.00</span></strong></p>
+                                          <p class="mb-1">Total: <strong>S/ <span id="totalEntrada">0.00</span></strong></p>
+                                          <div class="total-factura">
+                                            <label for="total_documento">Total según factura (S/)</label>
+                                            <input type="number" class="form-control form-control-sm" id="total_documento" name="total_documento" min="0" step="0.01" placeholder="0.00" required>
+                                            <div id="cuadreDocumento" class="cuadre-doc"></div>
+                                          </div>
+                                        </td>
+                                        <td colspan="3"></td>
+                                        <td colspan="3" class="align-top">
+                                          <div class="p-2 rounded text-end small" style="border: 1px dashed #8a8d93;">
+                                            <p class="mb-1">Costo total real: <strong>S/ <span id="resCostoNetoReal">0.00</span></strong></p>
+                                            <p class="mb-1">IGV gastos adicionales: <strong>S/ <span id="resIgvGastos">0.00</span></strong></p>
+                                            <p class="mb-0">IGV recuperable total (crédito fiscal): <strong>S/ <span id="resIgvRecuperable">0.00</span></strong></p>
+                                          </div>
+                                          <div class="text-end text-muted small fst-italic mt-1">Resumen de costo real (no es parte de la factura/boleta)</div>
+                                        </td>
+                                      </tr>
+                                    </tfoot>
                                   </table>
-                                </div>
-                                <div class="row mt-3 g-3">
-                                  <div class="col-md-7">
-                                    <div class="p-3 rounded" style="border: 1px dashed #8a8d93;">
-                                      <h6 class="mb-3">Resumen de costo real <small class="text-muted">(no es parte de la factura/boleta)</small></h6>
-                                      <table class="table table-sm table-borderless mb-2">
-                                        <tr><td>Valor de compra sin IGV</td><td class="text-end">S/ <span id="resValorCompra">0.00</span></td></tr>
-                                        <tr><td>+ Gastos con IGV (sin IGV)</td><td class="text-end">S/ <span id="resGastosConIgv">0.00</span></td></tr>
-                                        <tr><td>+ Tasas y gastos sin IGV</td><td class="text-end">S/ <span id="resTasasGastos">0.00</span></td></tr>
-                                        <tr class="fw-bold border-top"><td>= COSTO NETO REAL</td><td class="text-end">S/ <span id="resCostoNetoReal">0.00</span></td></tr>
-                                      </table>
-                                      <div>IGV recuperable (crédito fiscal): <strong>S/ <span id="resIgvRecuperable">0.00</span></strong></div>
-                                    </div>
-                                  </div>
-                                  <div class="col-md-5 text-end">
-                                    <p><strong>Sub Total: S/ <span id="subtotalEntrada">0.00</span></strong></p>
-                                    <p><strong>IGV (<span id="igvValorEntrada">18</span>%): S/ <span id="igvEntrada">0.00</span></strong></p>
-                                    <p><strong>Total: S/ <span id="totalEntrada">0.00</span></strong></p>
-                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -150,12 +169,17 @@
     </div>
 </div>
 
+{# Variantes activas de cada producto (colores de las motos; color/talla de los accesorios) #}
+{{ variantes_por_producto|json_script:"variantes-data" }}
+{# Último costo y última cantidad por producto + umbrales de las alertas #}
+{{ referencias_costo|json_script:"ref-costos-data" }}
+
 <!-- Modal de productos -->
 <div class="modal fade" id="modalProductos" data-bs-backdrop="static" tabindex="-1">
   <div class="modal-dialog modal-xl">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Seleccionar artículos</h5>
+        <h5 class="modal-title">Seleccionar productos</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
@@ -166,24 +190,26 @@
                 <thead>
                   <tr>
                     <th>Imagen</th>
-                    <th>Nombre</th>
-                    <th>Modelo</th>
+                    <th>Código</th>
+                    <th>Tipo</th>
                     <th>Marca</th>
-                    <th>Categoría</th>
+                    <th>Modelo</th>
+                    <th>Stock actual</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody id="listaProductos">
                   {% for p in productos %}
                   <tr id="prod_{{ p.prod_id }}">
-                    <td><img src="{% static 'tienda/img/' %}{{ p.prod_imagen }}" width="50"></td>
-                    <td>{{ p.prod_nombre }}</td>
-                    <td>{{ p.prod_modelo }}</td>
+                    <td><img src="{{ p.url_miniatura }}" class="img-producto" alt=""></td>
+                    <td class="cod-producto">{{ p.prod_codigo_interno }}</td>
+                    <td>{{ p.prod_tipo }}</td>
                     <td>{{ p.prod_marca }}</td>
-                    <td>{{ p.prod_categoria }}</td>
+                    <td>{{ p.prod_modelo }}</td>
+                    <td><span class="stock-chip{% if p.tblkardex.kardex_stock_actual|default:0 <= 0 %} cero{% endif %}">{{ p.tblkardex.kardex_stock_actual|default:"0" }}</span></td>
                     <td>
                       <button type="button" class="btn btn-sm btn-success"
-                        onclick="agregarArticulo({{ p.prod_id }}, '{{ p.prod_nombre|escapejs }}', '{{ p.prod_modelo|escapejs }}', '{{ p.prod_marca|escapejs }}', '{{ p.prod_categoria|escapejs }}')">
+                        onclick="agregarArticulo({{ p.prod_id }}, '{{ p.prod_codigo_interno|escapejs }}', '{{ p.prod_marca|escapejs }}', '{{ p.prod_modelo|escapejs }}', '{{ p.prod_grupo|escapejs }}', '{{ p.prod_tipo|escapejs }}')">
                         +
                       </button>
                     </td>
@@ -230,6 +256,7 @@
 <!-- SweetAlert2 -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script src="{% static 'tienda/js/agregar_ingreso.js' %}"></script>
+<script src="{% static 'tienda/js/agregar_ingreso.js' %}?v=17"></script>
 <script src="{% static 'tienda/js/agregar_proveedor.js' %}"></script>
+<script src="{% static 'tienda/js/buscar_proveedor_ruc.js' %}?v=1"></script>
 {% endblock %}

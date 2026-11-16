@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'tienda/css/editar_usuario_estilos.css' %}"> 
+<link rel="stylesheet" href="{% static 'tienda/css/editar_usuario_estilos.css' %}?v=2"> 
 {% endblock %} 
 
 {% block content %}
@@ -26,7 +26,7 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <form method="post" enctype="multipart/form-data">
+                        <form method="post" enctype="multipart/form-data" class="editar-usuario">
                             {% csrf_token %}
                             <div class="row g-3">
                                 <!-- Mostrar errores de formulario si existen -->
@@ -42,12 +42,41 @@
                                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                                     </div>
                                 {% endif %}
-                                <div class="col-md-6">{{ form.usuario_direccion.label_tag }}{{ form.usuario_direccion }}</div>
+                                <div class="col-12">
+                                    <div class="d-flex align-items-center flex-wrap gap-3 p-3 rounded bg-lighter">
+                                        <div class="avatar avatar-lg">
+                                            <span class="avatar-initial rounded-circle bg-label-primary">{{ usuario.usuario_nombre|slice:":1" }}{{ usuario.usuario_paterno|slice:":1" }}</span>
+                                        </div>
+                                        <div>
+                                            <h5 class="mb-1">{{ usuario.usuario_nombre }} {{ usuario.usuario_paterno }} {{ usuario.usuario_materno }}</h5>
+                                            <small class="text-muted">Usuario: <strong>{{ usuario.username }}</strong> · Documento: {{ usuario.usuario_tipodocumento }} {{ usuario.usuario_nrodocumento }}</small>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-12"><h6 class="seccion-form"><i class="bx bx-envelope me-1"></i> Contacto</h6></div>
                                 <div class="col-md-6">{{ form.usuario_email.label_tag }}{{ form.usuario_email }}</div>
+                                <div class="col-md-6">{{ form.usuario_direccion.label_tag }}{{ form.usuario_direccion }}</div>
+
+                                <div class="col-12"><h6 class="seccion-form"><i class="bx bx-shield-quarter me-1"></i> Acceso y permisos</h6></div>
                                 <div class="col-md-6">{{ form.tipo_usuario.label_tag }}{{ form.tipo_usuario }}</div>
-                                <div class="col-md-6">{{ form.password.label_tag }}{{ form.password }}<small class="form-text text-muted">Si no desea cambiar la contraseña, deje el campo como está.</small></div>
+                                <div class="col-md-6">
+                                    {{ form.cargo.label_tag }}{{ form.cargo }}
+                                    <small class="form-text text-muted">
+                                        {% if form.es_propio %}No puedes cambiar tu propio cargo.{% else %}El cargo define los permisos del usuario.{% endif %}
+                                    </small>
+                                </div>
+                                <div class="col-md-6">
+                                    {{ form.password.label_tag }}
+                                    <div class="input-group">
+                                        {{ form.password }}
+                                        <button type="button" class="btn btn-outline-secondary" id="verPassword" title="Mostrar u ocultar"><i class="bx bx-show"></i></button>
+                                    </div>
+                                    <small class="form-text text-muted">Si no desea cambiar la contraseña, deje el campo vacío.</small>
+                                </div>
                             </div>
-                            <div class="mt-4 text-end">
+                            <div class="mt-4 d-flex justify-content-end gap-2">
+                                <a href="{% url 'lista_usuarios' %}" class="btn btn-outline-secondary">Cancelar</a>
                                 <button type="submit" class="btn btn-primary">
                                     <span class="tf-icon bx bx-save bx-18px me-1"></span> Guardar
                                 </button>
@@ -60,4 +89,15 @@
     </div>
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('verPassword').addEventListener('click', function () {
+        const campo = document.getElementById('{{ form.password.id_for_label }}');
+        const oculto = campo.type === 'password';
+        campo.type = oculto ? 'text' : 'password';
+        this.querySelector('i').className = oculto ? 'bx bx-hide' : 'bx bx-show';
+    });
+</script>
 {% endblock %}

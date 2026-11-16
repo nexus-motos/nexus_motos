@@ -1,0 +1,150 @@
+/* Estilo común de las listas (Productos, Salidas, Proveedores, Compras, Clientes, Ventas, Usuarios) y de Variables.
+   Se carga después de reporte_mov_productos_estilos.css / variables_listas_estilos.css.
+   Mismo lenguaje visual que "Registrar nueva compra" y "Detalle salida": tabla con encabezado visible. */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta y título ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4,
+.card-header h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.card-header .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+/* ---------- Pestañas / filtros como píldoras ---------- */
+.card-body > .nav-tabs,
+.card-body > .nav-pills {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pr-suave);
+}
+
+.card-body > .nav-tabs .nav-link,
+.card-body > .nav-pills .nav-link {
+  border: 0;
+  border-radius: 9px;
+  padding: 0.4rem 1.1rem;
+  font-weight: 600;
+  color: var(--pr-texto-tenue);
+  background: transparent;
+}
+
+.card-body > .nav-tabs .nav-link.active,
+.card-body > .nav-tabs .nav-link.active:hover,
+.card-body > .nav-pills .nav-link.active,
+.card-body > .nav-pills .nav-link.active:hover {
+  background: var(--bs-primary, #0d6efd);
+  color: #fff;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--bs-primary, #0d6efd) 35%, transparent);
+}
+
+/* ---------- Buscador de DataTables ---------- */
+.dataTables_filter input {
+  border-radius: 10px;
+  border: 1px solid var(--pr-borde);
+  background: #fbfcfe;
+  padding: 0.4rem 0.8rem;
+}
+
+.dataTables_filter input:focus {
+  outline: 0;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+/* ---------- Tablas: encabezado visible, filas sin "tarjeta" ---------- */
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) {
+  border-collapse: separate !important;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde) !important;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) thead {
+  display: table-header-group;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) thead th {
+  padding: 0.9rem 0.8rem;
+  background: var(--pr-suave-2) !important;
+  box-shadow: none !important;
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center !important;
+  text-transform: uppercase;
+  vertical-align: middle;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pr-borde) !important;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) tbody tr {
+  transform: none !important;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) tbody td {
+  padding: 0.8rem 0.8rem;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pr-borde) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fff;
+  vertical-align: middle;
+  text-align: center;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+:is(.table.tabla-mov, #variables-table, #stock-table, .tabla-lista) tbody tr:hover td {
+  background: var(--pr-suave);
+}
+
+/* Con el encabezado visible, la etiqueta pequeña bajo cada valor sobra */
+.table.tabla-mov tbody .mov-sub {
+  display: none;
+}
+
+.table.tabla-mov tbody .mov-prod-tipo,
+.table.tabla-mov tbody .mov-numdoc {
+  font-size: 0.92rem;
+}
+
+/* Botones de acciones, redondeados */
+.table .btn-icon {
+  border-radius: 50%;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 { border-radius: 12px; }
+  .card-body > .nav-tabs,
+  .card-body > .nav-pills { display: flex; }
+}

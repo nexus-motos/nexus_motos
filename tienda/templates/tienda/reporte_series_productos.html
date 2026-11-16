@@ -6,6 +6,7 @@
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
     <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/css/buttons.bootstrap5.min.css' %}" />
+    <link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
 {% endblock %}
 
 {% block content %}
@@ -14,27 +15,31 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Reporte series Productos</h4>
+                <h4 class="m-0 me-2 text-primary">Reporte series productos / motocicletas</h4>
               </div>
             </div>
             <div class="card-body">
                 {% csrf_token %}
+                <div class="mov-kpis">
+                  <div class="mov-kpi"><div class="mov-kpi-titulo">Motos disponibles</div><div class="mov-kpi-valor entrada" id="kpi_disponibles">0</div></div>
+                  <div class="mov-kpi"><div class="mov-kpi-titulo">Motos extraídas</div><div class="mov-kpi-valor salida" id="kpi_extraidas">0</div></div>
+                </div>
                 <div class="row">
                   <div class="col-12 mb-4 order-0">
                     <div class="row g-3">
-                      <div class="col-sm-12 col-md-3 col-lg-3">
+                      <div class="col-sm-12 col-md-2 col-lg-2">
                         <div class="form-group">
                           <label class="form-label">Fecha Inicio:</label>
                           <input type="date" id="fecha_inicio" class="form-control">
                         </div>
                       </div>
-                      <div class="col-sm-12 col-md-3 col-lg-3">
+                      <div class="col-sm-12 col-md-2 col-lg-2">
                         <div class="form-group">
                           <label class="form-label">Fecha Fin:</label>
                           <input type="date" id="fecha_fin" class="form-control">
                         </div>
                       </div>
-                      <div class="col-sm-12 col-md-4 col-lg-4">
+                      <div class="col-sm-12 col-md-3 col-lg-3">
                         <div class="form-group">
                           <label class="form-label">Producto:</label>
                           <select id="producto_id" class="form-control">
@@ -45,10 +50,23 @@
                           </select>
                         </div>
                       </div>
-                      <div class="col-sm-12 col-md-2 col-lg-2 d-flex align-items-end justify-content-end">
-                        <button id="btnBuscar" class="btn btn-primary mt-3">
+                      <div class="col-sm-12 col-md-5 col-lg-5 d-flex align-items-end justify-content-end gap-2">
+                        <button id="btnBuscar" class="btn btn-primary">
                           <span id="spinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
-                          Buscar
+                          <i class="bx bx-search-alt-2 me-1"></i>Buscar
+                        </button>
+                        <div class="btn-group">
+                          <button type="button" class="btn btn-success dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bx bx-file me-1"></i>Exportar
+                          </button>
+                          <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="#" data-exportar="excel">Excel</a></li>
+                            <li><a class="dropdown-item" href="#" data-exportar="csv">CSV</a></li>
+                            <li><a class="dropdown-item" href="#" data-exportar="pdf">PDF</a></li>
+                          </ul>
+                        </div>
+                        <button type="button" class="btn btn-info" data-exportar="imprimir" title="Imprimir" aria-label="Imprimir">
+                          <i class="bx bx-printer"></i>
                         </button>
                       </div>
                     </div>
@@ -56,23 +74,8 @@
                 </div>
                 <div class="row">
                   <div class="col-12 mb-4 order-0">
-                    <div class="table-responsive text-nowrap">
-                      <table id="tablaSeries" class="table table-bordered w-100">
-                        <thead class="table-primary">
-                          <tr>
-                            <th class="text-center">CÓDIGO SERIE</th>
-                            <th class="text-center">SITUACIÓN</th>
-                            <th class="text-center">FECHA ENTRADA</th>
-                            <th class="text-center">NUM. DOC ENTRADA</th>
-                            <th class="text-center">TIPO DOC. ENTRADA</th>
-                            <th class="text-center">FECHA SALIDA</th>
-                            <th class="text-center">NUM DOC. SALIDA</th>
-                            <th class="text-center">TIPO DOC. SALIDA</th>
-                          </tr>
-                        </thead>
-                        <tbody></tbody>
-                      </table>
-                    </div>
+                    <div id="tabla_resultado" class="table-responsive"></div>
+                    <div id="export_oculto" class="d-none"></div>
                   </div>
                 </div>
             </div>
@@ -94,5 +97,6 @@
 <script src="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/js/buttons.print.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/js/buttons.colVis.min.js' %}"></script>
 
+<script src="{% static 'tienda/js/reporte_exportar.js' %}"></script>
 <script src="{% static 'tienda/js/reporte_series_productos.js' %}"></script>
 {% endblock %}

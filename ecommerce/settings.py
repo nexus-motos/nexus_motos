@@ -75,6 +75,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'tienda.permisos.contexto',   # perm.<permiso> en las plantillas (ver tienda/permisos.py)
             ],
         },
     },
@@ -225,5 +226,5 @@ MP_ACCESS_TOKEN = "APP_USR-6276524074281406-092719-873a45ceee13cc518c65a56389991
 # Factiliza (consulta DNI / RUC). En Railway no existe la variable -> usa el default.
 FACTILIZA_TOKEN = os.environ.get(
     "FACTILIZA_TOKEN",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MjMwNiJ9.TImR0A9bKRmlLp6dNXh5lmQDf9zSvBoTPWQuiRFNLes",
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0Mjc1OSJ9.TBwn2cOh7AEHCw2oBZMM5F5vPvdm7Fp81N_sVbWeHl4",
 )

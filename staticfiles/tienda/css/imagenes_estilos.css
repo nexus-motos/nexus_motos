@@ -1,0 +1,19 @@
+/* Configuración → Imágenes */
+.vista-previa {
+    width: 100%;
+    max-width: 380px;
+    aspect-ratio: 1920 / 560;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #d9dee3;
+}
+
+.vista-previa.inactiva {
+    opacity: 0.4;
+    filter: grayscale(1);
+}
+
+.table thead th {
+    text-align: center;
+    vertical-align: middle;
+}

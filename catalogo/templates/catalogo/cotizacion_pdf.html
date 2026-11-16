@@ -48,7 +48,7 @@
             <td>{{ producto.prod_modelo }}</td>
             <td>1</td>
             <td>UNID.</td>
-            <td>{{ producto.prod_nombre }} - {{ producto.prod_motor }} - {{ producto.prod_marca }} - {{ producto.prod_categoria }}</td>
+            <td>{{ producto.prod_nombre }} - {{ producto.prod_motor|default_if_none:"-" }} - {{ producto.prod_categoria|default_if_none:"-" }}</td>
             <td>{{ precio }}</td>
             <td>{{ precio }}</td>
         </tr>

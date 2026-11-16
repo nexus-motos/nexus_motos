@@ -1,0 +1,86 @@
+/* Estilo de "Registrar nuevo cliente". Se carga después de agregar_cliente_estilos.css.
+   Mismo lenguaje visual que "Registrar nueva compra". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta principal ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Formulario: campos dentro de un panel suave ---------- */
+#formRegistro > .row.g-3 {
+  margin: 0;
+  padding: 1rem 0.5rem 0.5rem;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+#formRegistro label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#formRegistro .form-control,
+#formRegistro .form-select,
+#formRegistro input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+#formRegistro select,
+#formRegistro textarea {
+  border-radius: 10px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+#formRegistro .form-control:focus,
+#formRegistro .form-select:focus,
+#formRegistro input:focus,
+#formRegistro select:focus,
+#formRegistro textarea:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+/* Campos de solo lectura (p. ej. datos traídos de la consulta de DNI/RUC) */
+#formRegistro input[readonly] {
+  background-color: #eef1f6;
+}
+
+/* Mensajes de validación pequeños bajo cada campo */
+#formRegistro .text-danger.small,
+#formRegistro .invalid-feedback {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
+/* ---------- Guardar ---------- */
+#formRegistro .btn-primary {
+  padding: 0.6rem 1.6rem;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 {
+    border-radius: 12px;
+  }
+}

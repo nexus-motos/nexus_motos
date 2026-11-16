@@ -1,0 +1,137 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_salida_mejorado.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 col-lg-12 col-xl-12">
+        <div class="card mb-4">
+            <div class="card-header">
+              <div class="card-title header-elements">
+                <h4 class="m-0 me-2 text-primary">Detalle salida <small class="text-muted">N° {{ salida.salida_id }}</small></h4>
+                <div class="card-title-elements ms-auto">
+                    <div class="row">
+                        <div class="gap-2 col-lg-12 text-end">
+                            <a href="{% url 'lista_salidas' %}" class="btn btn-secondary">
+                                <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
+                            </a>
+                        </div>
+                    </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Tipo Documento:</strong> {{ salida.tipo_doc_almacen.tipo_doc_almacen_descripcion }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>N° Documento:</strong> {{ salida.salida_num_doc }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>IGV (%):</strong> {{ salida.salida_igv|default_if_none:"-"|floatformat:0 }}
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Usuario registrador:</strong> {{ salida.usuario.usuario_nombre }} {{ salida.usuario.usuario_paterno }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Fecha Registro:</strong> {{ salida.salida_fecha|date:"d/m/Y H:i:s" }}
+                    </div>
+                    <div class="col-12 col-md-4 mb-2">
+                        <strong>Origen:</strong>
+                        {% if salida.venta %}
+                            {% if perm.ventas %}
+                                <a href="{% url 'detalle_venta' salida.venta_id %}">Venta N° {{ salida.venta_id }}</a>
+                            {% else %}
+                                Venta N° {{ salida.venta_id }}
+                            {% endif %}
+                            {% if salida.salida_online %}(online){% endif %}
+                        {% else %}
+                            Salida manual
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12 mb-2">
+                        <strong>Motivo:</strong> {{ salida.salida_motivo|default_if_none:"-" }}
+                    </div>
+                    {% if salida.salida_online %}
+                    <div class="col-12 mb-2">
+                        <strong>Entrega:</strong>
+                        {% if salida.salida_online_entregado %}
+                            <span class="badge bg-success">Entregado</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Pendiente de entrega</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-md-12">
+                        <h5><strong>Productos</strong></h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered tblArticulos">
+                                <thead>
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Código</th>
+                                        <th>Marca</th>
+                                        <th>Modelo</th>
+                                        <th>Cantidad</th>
+                                        <th>Precio und <small class="d-block text-muted">(sin IGV)</small></th>
+                                        <th>Total <small class="d-block text-muted">(sin IGV)</small></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for detalle in detalles %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ detalle.prod.url_miniatura }}" alt="Foto" class="foto me-2">
+                                                <span>{{ detalle.prod.prod_tipo }}{% if detalle.prod_var %}<br><small class="text-muted">{{ detalle.prod_var.prod_var_color }} {{ detalle.prod_var.prod_var_talla }}</small>{% endif %}</span>
+                                            </div>
+                                        </td>
+                                        <td>{{ detalle.prod.prod_codigo_interno }}</td>
+                                        <td>{{ detalle.prod.prod_marca }}</td>
+                                        <td>{{ detalle.prod.prod_modelo }}</td>
+                                        <td>{{ detalle.det_salida_cantidad|default_if_none:"-" }}</td>
+                                        <td>S/ {{ detalle.precio_sin_igv|floatformat:2 }}</td>
+                                        <td>S/ {{ detalle.total_sin_igv|floatformat:2 }}</td>
+                                    </tr>
+                                    {% if detalle.series %}
+                                    <tr>
+                                        <td colspan="7" class="bg-light">
+                                            <small class="text-muted d-block mb-1">Series entregadas</small>
+                                            {% for s in detalle.series %}
+                                                <span class="badge bg-label-secondary me-1">{{ s.prod_ser_nro_chasis }}{% if s.prod_ser_nro_motor %} · Motor {{ s.prod_ser_nro_motor }}{% endif %}</span>
+                                            {% endfor %}
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                    {% empty %}
+                                    <tr><td colspan="7" class="text-center text-muted">Sin productos registrados.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-12 text-end">
+                                <p><strong>Sub Total:</strong> S/ {{ salida.salida_subtotal|default_if_none:0|floatformat:2 }}</p>
+                                <p><strong>IGV:</strong> S/ {{ salida.salida_costo_igv|default_if_none:0|floatformat:2 }}</p>
+                                <p><strong>Total:</strong> S/ {{ salida.salida_costo_total|default_if_none:0|floatformat:2 }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock%}

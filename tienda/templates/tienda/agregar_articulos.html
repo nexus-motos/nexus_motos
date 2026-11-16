@@ -11,7 +11,7 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Registrar nuevo artículo</h4>
+                <h4 class="m-0 me-2 text-primary">Registrar nuevo producto</h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
@@ -42,41 +42,75 @@
                                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                                     </div>
                                 {% endif %}
-                                <div class="col-md-6">
-                                    {{ form.prod_nombre.label_tag }}
-                                    {{ form.prod_nombre }}
+                                <div class="col-12">
+                                    <h5 class="text-primary mb-0">Datos generales</h5>
                                 </div>
                                 <div class="col-md-6">
+                                    {{ form.prod_grupo.label_tag }}
+                                    {{ form.prod_grupo }}
+                                </div>
+                                <!-- Tipo junto al Grupo: de él dependen las marcas. Motos: tipo fijo MOTOCICLETA; accesorios: se elige (ver agregar_articulo.js) -->
+                                <div class="col-md-6" id="campo-tipo">
+                                    <label for="id_prod_tipo">Tipo:</label>
+                                    <input type="text" id="tipo-moto" class="form-control{% if form.grupo_inicial != 'MOTOCICLETA' %} d-none{% endif %}" value="MOTOCICLETA" disabled>
+                                    {% if form.prod_tipo %}
+                                    <div id="tipo-accesorio" class="{% if form.grupo_inicial != 'ACCESORIO' %}d-none{% endif %}">
+                                        {{ form.prod_tipo }}
+                                        {% if form.prod_tipo.errors %}<small class="text-danger">{{ form.prod_tipo.errors.0 }}</small>{% endif %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-md-6" id="campo-marca">
                                     {{ form.prod_marca.label_tag }}
                                     {{ form.prod_marca }}
+                                    {{ form.marcas_json|json_script:"marcas-por-tipo" }}
                                 </div>
                                 <div class="col-md-6">
                                     {{ form.prod_modelo.label_tag }}
                                     {{ form.prod_modelo }}
                                 </div>
                                 <div class="col-md-6">
-                                    {{ form.prod_motor.label_tag }}
-                                    {{ form.prod_motor }}
+                                    {{ form.imagen_archivo.label_tag }}
+                                    {{ form.imagen_archivo }}
+                                    {% include 'tienda/_imagen_pendiente.html' %}
+                                    <small class="text-muted d-block mt-1">Para agregar más fotos (galería), guarda el producto y edítalo.</small>
                                 </div>
-                                <div class="col-md-6">
-                                    {{ form.prod_categoria.label_tag }}
-                                    {{ form.prod_categoria }}
-                                </div>
-                                <div class="col-md-6">
-                                    <label for="id_prod_porcenta_dcto">Descuento (%)</label>
-                                    <div class="input-group">
-                                        {{ form.prod_porcenta_dcto }}
-                                        <span class="input-group-text">%</span>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
+                                <div class="col-12">
                                     {{ form.prod_descripcion.label_tag }}
                                     {{ form.prod_descripcion }}
                                 </div>
-                                <div class="col-md-6">
-                                    {{ form.imagen_archivo.label_tag }}
-                                    {{ form.imagen_archivo }}
+
+                                <!-- Ficha técnica: se muestra solo el grupo del tipo elegido (ver agregar_articulo.js) -->
+                                <div id="ficha-moto" class="col-12{% if form.grupo_inicial != 'MOTOCICLETA' %} d-none{% endif %}">
+                                    <h5 class="text-primary mb-3">Ficha técnica de la motocicleta</h5>
+                                    <div class="row g-3">
+                                        {% for campo in form.ficha_moto_bound %}
+                                        {% if campo.name == 'prod_categoria' %}
+                                        <div class="col-12">{% include 'tienda/_categoria_campo.html' %}</div>
+                                        {% else %}
+                                        <div class="col-md-6">
+                                            {{ campo.label_tag }}
+                                            {{ campo }}
+                                        </div>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </div>
                                 </div>
+                                <div id="ficha-accesorio" class="col-12{% if form.grupo_inicial != 'ACCESORIO' %} d-none{% endif %}">
+                                    <h5 class="text-primary mb-3">Ficha técnica del accesorio</h5>
+                                    <div class="row g-3">
+                                        {% for campo in form.ficha_accesorio_bound %}
+                                        {% if campo.name != 'prod_tipo' %}{# el Tipo va en Datos generales, junto al Grupo #}
+                                        <div class="col-md-6">
+                                            {{ campo.label_tag }}
+                                            {{ campo }}
+                                        </div>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                {% include 'tienda/_articulo_variantes.html' %}
                             </div>
                             <div class="mt-4 text-end">
                                 <div id="articuloFeedback"></div>
@@ -95,5 +129,9 @@
 {% endblock%}
 
 {% block extra_js %}
-<script src="{% static 'tienda/js/agregar_articulo.js' %}"></script>
+<script src="{% static 'tienda/js/agregar_articulo.js' %}?v=5"></script>
+<script src="{% static 'tienda/js/variantes_articulo.js' %}?v=2"></script>
+<script src="{% static 'tienda/js/categorias_limite.js' %}?v=1"></script>
+<script src="{% static 'tienda/js/marca_por_tipo.js' %}?v=2"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 {% endblock %}

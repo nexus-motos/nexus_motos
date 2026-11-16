@@ -1,0 +1,97 @@
+/* Estilo de "Editar compra". Se carga después de detalle_ingreso_mejorado.css (misma tabla y tarjeta). */
+
+/* ---------- Datos del documento: panel suave en 2 columnas ---------- */
+#formEditarEntrada .panel-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1.25rem;
+  padding: 1rem 1.25rem 1.1rem;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+#formEditarEntrada .form-group label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#formEditarEntrada .form-control {
+  border-radius: 10px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+#formEditarEntrada .form-control:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#formEditarEntrada .form-control[readonly] {
+  background-color: transparent;
+  border-style: dashed;
+  color: var(--pr-texto-tenue);
+}
+
+#formEditarEntrada .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+/* ---------- Aviso de qué se puede editar ---------- */
+#formEditarEntrada .aviso-edicion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  background: var(--pr-amarillo);
+  border-left: 4px solid var(--pr-amarillo-borde);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: #5c4a00;
+}
+
+#formEditarEntrada .aviso-edicion i {
+  margin-top: 0.1rem;
+  font-size: 1.1rem;
+}
+
+/* ---------- Series editables: chasis y motor uno debajo del otro ---------- */
+#formEditarEntrada .celda-series-editar {
+  width: 260px;
+  min-width: 260px;
+}
+
+#formEditarEntrada .campo-serie {
+  display: block;
+  width: 100%;
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+  text-align: left;
+}
+
+#formEditarEntrada .campo-serie .form-control {
+  margin-top: 0.15rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+#formEditarEntrada .nota-bloqueada {
+  font-size: 0.72rem;
+  color: var(--pr-texto-tenue);
+}
+
+@media (max-width: 768px) {
+  #formEditarEntrada .panel-datos { grid-template-columns: 1fr; }
+}

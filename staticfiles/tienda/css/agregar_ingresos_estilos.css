@@ -67,3 +67,97 @@ select[readonly] {
 .serie-input {
   text-transform: uppercase !important;
 }
+
+/* Mensaje de error de chasis/motor/serie: arriba del campo y en letra pequeña */
+.mensaje-serie {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.2;
+}
+
+.mensaje-serie:not(:empty) {
+  margin-bottom: 2px;
+}
+
+/* Tabla "Productos seleccionados": encabezados centrados, celdas centradas y gastos en una franja amarilla */
+#tablaArticulos > thead th {
+  text-align: center;
+  vertical-align: middle;
+  font-size: 0.75rem;
+}
+
+#tablaArticulos > tbody > tr.fila-producto > td {
+  vertical-align: middle;
+  text-align: center;
+}
+
+/* Columna vacía entre "Total" y "Series / variantes" (separa visualmente sin partir la tabla) y columna del botón quitar: sin bordes ni fondo */
+#tablaArticulos .col-espacio,
+#tablaArticulos .col-quitar {
+  border: 0;
+  background: transparent;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+}
+
+#tablaArticulos .col-espacio {
+  width: 14px;
+  min-width: 14px;
+}
+
+#tablaArticulos .col-quitar {
+  width: 1%;
+}
+
+/* Pie de la tabla (totales y resumen): sin bordes ni fondo */
+#tablaArticulos > tfoot > tr > td {
+  border: 0;
+  background: transparent;
+  padding-top: 0.9rem;
+  text-transform: none;
+}
+
+/* Cantidad, precios y gastos: todas con el mismo ancho */
+#tablaArticulos .col-num {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+}
+
+#tablaArticulos .tabla-variantes input {
+  width: 64px;
+}
+
+#tablaArticulos .celda-series {
+  min-width: 230px;
+}
+
+#tablaArticulos .celda-gastos,
+#tablaArticulos > tbody > tr.fila-gastos > td {
+  background-color: #fffde0;
+}
+
+#tablaArticulos .tabla-gastos {
+  max-width: 640px;
+  background: transparent;
+}
+
+#tablaArticulos .tabla-gastos td,
+#tablaArticulos .tabla-gastos th {
+  background: transparent;
+}
+
+/* Cantidad por color/talla del accesorio: etiqueta a la izquierda, campo a la derecha */
+#tablaArticulos .tabla-variantes td:first-child {
+  text-align: left;
+}
+
+/* Cada unidad (chasis + motor, o la serie del accesorio) va separada de la siguiente por una línea punteada */
+.unidad-serie {
+  margin-bottom: 0.5rem;
+}
+
+.unidad-serie:not(:last-child) {
+  border-bottom: 1px dashed #8a8d93;
+  padding-bottom: 0.5rem;
+}

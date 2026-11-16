@@ -1,0 +1,185 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_estilos.css' %}">
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_ingreso_mejorado.css' %}?v=6">
+<link rel="stylesheet" href="{% static 'tienda/css/editar_ingreso_mejorado.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 col-lg-12 col-xl-12">
+        <div class="card mb-4">
+            <div class="card-header">
+              <div class="card-title header-elements">
+                <h4 class="m-0 me-2 text-primary">Editar compra <small class="text-muted">N° {{ entrada.entrada_id }}</small></h4>
+                <div class="card-title-elements ms-auto">
+                    <div class="row">
+                        <div class="gap-2 col-lg-12 text-end">
+                            <a href="{% url 'lista_ingresos' %}" class="btn btn-secondary">
+                                <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
+                            </a>
+                        </div>
+                    </div>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible" role="alert">
+                        {{ message|linebreaksbr }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                <form id="formEditarEntrada" method="post">
+                    {% csrf_token %}
+
+                    {# Datos del documento: panel suave en 2 columnas #}
+                    <div class="panel-datos">
+                        <div class="form-group">
+                            <label for="proveedor">Proveedor</label>
+                            <select class="form-control" id="proveedor" name="proveedor_id" required>
+                                {% for prov in proveedores %}
+                                <option value="{{ prov.proveedor_id }}" {% if prov.proveedor_id == entrada.proveedor_id %}selected{% endif %}>{{ prov.proveedor_nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tipo_doc">Tipo Documento</label>
+                            <select class="form-control" id="tipo_doc" name="tipo_doc" required>
+                                {% for tipo in tipos_doc %}
+                                <option value="{{ tipo.tipo_doc_almacen_id }}" {% if tipo.tipo_doc_almacen_id == entrada.tipo_doc_almacen_id %}selected{% endif %}>{{ tipo.tipo_doc_almacen_descripcion }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="entrada_num_doc">N° Documento</label>
+                            <input type="text" class="form-control" id="entrada_num_doc" name="entrada_num_doc" value="{{ entrada.entrada_num_doc }}" maxlength="45" required>
+                        </div>
+                        <div class="form-group">
+                            <label>IGV (%)</label>
+                            <input type="text" class="form-control" value="{{ entrada.entrada_igv|floatformat:0 }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label>Usuario registrador</label>
+                            <input type="text" class="form-control" value="{{ entrada.usuario.usuario_nombre }} {{ entrada.usuario.usuario_paterno }}" readonly tabindex="-1">
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha Registro</label>
+                            <input type="text" class="form-control" value="{{ entrada.entrada_fecha|date:'d/m/Y H:i:s' }}" readonly tabindex="-1">
+                        </div>
+                    </div>
+
+                    <div class="aviso-edicion">
+                        <i class="bx bx-info-circle"></i>
+                        Se pueden corregir los datos del documento y el N° de chasis / motor de las motos que aún no se venden.
+                        Cantidades, precios, gastos y colores no se editan porque el kardex y el stock se calculan con ellos.
+                    </div>
+
+                    <hr>
+                    <h5><strong>Productos</strong></h5>
+                    <div class="table-responsive">
+                        <table class="table table-bordered tblArticulos">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Código</th>
+                                    <th>Marca</th>
+                                    <th>Modelo</th>
+                                    <th class="col-num">Cantidad</th>
+                                    <th class="col-num">Precio und <small class="d-block text-muted">({% if entrada.entrada_precio_con_igv %}con IGV{% else %}sin IGV{% endif %})</small></th>
+                                    <th class="col-num">Total <small class="d-block text-muted">({% if entrada.entrada_precio_con_igv %}con IGV{% else %}sin IGV{% endif %})</small></th>
+                                    <th class="col-espacio"></th>
+                                    <th>Series / variantes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for detalle in detalles %}
+                                <tr class="fila-producto">
+                                    <td class="celda-tipo">
+                                        <div class="d-flex align-items-center">
+                                            <img src="{{ detalle.prod.url_miniatura }}" alt="Foto" class="foto-mini me-2">
+                                            <span>{{ detalle.prod.prod_tipo }}</span>
+                                        </div>
+                                    </td>
+                                    <td>{{ detalle.prod.prod_codigo_interno }}</td>
+                                    <td>{{ detalle.prod.prod_marca }}</td>
+                                    <td>{{ detalle.prod.prod_modelo }}</td>
+                                    <td>
+                                        {% if not detalle.variantes %}{{ detalle.det_entrada_cantidad }}{% endif %}
+                                        {% if detalle.variantes %}
+                                        <table class="table table-sm table-borderless mb-0 tabla-variantes">
+                                            {% for v in detalle.variantes %}
+                                            <tr><td>{{ v.prod_var.prod_var_color }}{% if v.prod_var.prod_var_talla %} / {{ v.prod_var.prod_var_talla }}{% endif %}</td><td class="text-end">{{ v.cantidad }}</td></tr>
+                                            {% endfor %}
+                                        </table>
+                                        {% endif %}
+                                    </td>
+                                    {% if entrada.entrada_precio_con_igv %}
+                                    <td>S/ {{ detalle.det_entrada_precio_costo|floatformat:2 }}</td>
+                                    <td>S/ {{ detalle.total_con_igv|floatformat:2 }}</td>
+                                    {% else %}
+                                    <td>S/ {{ detalle.precio_sin_igv|floatformat:2 }}</td>
+                                    <td>S/ {{ detalle.total_sin_igv|floatformat:2 }}</td>
+                                    {% endif %}
+                                    <td class="col-espacio"></td>
+                                    <td class="celda-series celda-series-editar">
+                                        {% for s in detalle.series %}
+                                        <div class="unidad-serie">
+                                            {% if s.prod_ser_estado == 1 and not s.det_salida_id %}
+                                            <label class="campo-serie">Chasis
+                                                <input type="text" name="chasis_{{ s.prod_ser_id }}" value="{{ s.prod_ser_nro_chasis }}" maxlength="17" minlength="17" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" class="form-control form-control-sm" required>
+                                            </label>
+                                            <label class="campo-serie">Motor
+                                                <input type="text" name="motor_{{ s.prod_ser_id }}" value="{{ s.prod_ser_nro_motor|default:'' }}" maxlength="20" pattern="[A-Za-z0-9]{1,20}" class="form-control form-control-sm" required>
+                                            </label>
+                                            {% else %}
+                                            <span class="badge-serie">Chasis {{ s.prod_ser_nro_chasis }}</span>
+                                            {% if s.prod_ser_nro_motor %}<span class="badge-serie">Motor {{ s.prod_ser_nro_motor }}</span>{% endif %}
+                                            <span class="nota-bloqueada"><i class="bx bx-lock-alt"></i> Ya salió del almacén</span>
+                                            {% endif %}
+                                            {% if s.prod_var %}<span class="badge-serie">{{ s.prod_var.prod_var_color }}</span>{% endif %}
+                                        </div>
+                                        {% empty %}-{% endfor %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="7" class="text-end align-top">
+                                        <p class="mb-1">Sub Total: <strong>S/ {{ entrada.entrada_subtotal|floatformat:2 }}</strong></p>
+                                        <p class="mb-1">IGV ({{ entrada.entrada_igv|floatformat:0 }}%): <strong>S/ {{ entrada.entrada_costo_igv|floatformat:2 }}</strong></p>
+                                        <p class="mb-1">Total: <strong>S/ {{ entrada.entrada_costo_total|floatformat:2 }}</strong></p>
+                                    </td>
+                                    <td colspan="2"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="mt-4 text-end">
+                        <a href="{% url 'detalle_ingreso' entrada.entrada_id %}" class="btn btn-outline-secondary me-2">Cancelar</a>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="tf-icon bx bx-save bx-18px me-1"></span> Guardar cambios
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock%}
+
+{% block javascript %}
+<script>
+  // Los N° de chasis y de motor van siempre en mayúsculas
+  document.querySelectorAll('.celda-series-editar input').forEach(function (inp) {
+    inp.addEventListener('input', function () { inp.value = inp.value.toUpperCase(); });
+  });
+</script>
+{% endblock %}

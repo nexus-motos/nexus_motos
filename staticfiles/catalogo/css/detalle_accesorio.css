@@ -11,6 +11,18 @@
     flex-grow: 1; /* Si quieres que ese div interno empuje hacia abajo */
 }
 
+/**** Variantes agotadas (color / talla) ****/
+.btn-color.agotado,
+.btn-talla.agotado {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.btn-color.agotado:disabled,
+.btn-talla.agotado:disabled {
+  opacity: 0.4;
+}
+
 /**** Slider - Productos relacionados ****/
 .swiper {
   padding-bottom: 50px;

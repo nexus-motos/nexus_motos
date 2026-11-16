@@ -2,7 +2,11 @@
 {% load static %}
 
 {% block extra_css %}
-<!-- <link rel="stylesheet" href="{% static 'tienda/css/detalle_cliente_estilos.css' %}">  -->
+<link rel="stylesheet" href="{% static 'tienda/css/detalle_cliente_mejorado.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
+<link rel="stylesheet" href="{% static 'tienda/css/anular_ingreso.css' %}?v=2" />
 {% endblock %} 
 
 {% block content %}
@@ -24,22 +28,112 @@
               </div>
             </div>
             <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6 col-12 mb-4">
-                        <h3>{{ cliente.cliente_nombre}} {{cliente.cliente_paterno}} {{ cliente.cliente_materno}}</h3>
-                        <p><strong>Tipo de documento:</strong> {{ cliente.cliente_tipodocumento }}</p>
-                        <p><strong>Número de documento:</strong> {{ cliente.cliente_nrodocumento }}</p>
-                        <p><strong>Fecha de nacimiento:</strong> {{ cliente.cliente_fechanac|date:"d/m/Y" }}</p>
-                        <p><strong>Teléfono:</strong> {{ cliente.cliente_telefono }}</p>
-                        <p><strong>Email:</strong> {{ cliente.cliente_email }}</p>
-                        <p><strong>Sexo:</strong> {{ cliente.cliente_sexo }}</p>
-                        <p><strong>Dirección:</strong> {{ cliente.cliente_direccion }}</p>
+                <div class="cliente-ficha">
+                    <h3 class="cliente-nombre">{{ cliente.cliente_nombre}} {{cliente.cliente_paterno}} {{ cliente.cliente_materno}}</h3>
+                    <div class="row">
+                        <div class="col-12 col-md-4 dato"><strong>Tipo de documento</strong> {{ cliente.cliente_tipodocumento }}</div>
+                        <div class="col-12 col-md-4 dato"><strong>Número de documento</strong> {{ cliente.cliente_nrodocumento }}</div>
+                        <div class="col-12 col-md-4 dato"><strong>Fecha de nacimiento</strong> {{ cliente.cliente_fechanac|date:"d/m/Y" }}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 col-md-4 dato"><strong>Teléfono</strong> {{ cliente.cliente_telefono }}</div>
+                        <div class="col-12 col-md-4 dato"><strong>Email</strong> <span class="no-mayus">{{ cliente.cliente_email|default_if_none:"-" }}</span></div>
+                        <div class="col-12 col-md-4 dato"><strong>Sexo</strong> {{ cliente.cliente_sexo|default_if_none:"-" }}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 dato"><strong>Dirección</strong> {{ cliente.cliente_direccion|default_if_none:"-" }}</div>
                     </div>
                 </div>
+
+                <!-- HISTORIAL DE COMPRAS -->
+                <hr>
+                <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-receipt me-1"></i> Historial de compras</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="p-3 rounded bg-lighter">
+                            <small class="text-muted d-block">Compras realizadas</small>
+                            <span class="fs-4 fw-semibold">{{ resumen_compras.cantidad }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded bg-lighter">
+                            <small class="text-muted d-block">Total comprado</small>
+                            <span class="fs-4 fw-semibold">S/ {{ resumen_compras.total|default:0|floatformat:2 }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded bg-lighter">
+                            <small class="text-muted d-block">Última compra</small>
+                            <span class="fs-4 fw-semibold">{% if resumen_compras.ultima %}{{ resumen_compras.ultima|date:"d/m/Y" }}{% else %}-{% endif %}</span>
+                        </div>
+                    </div>
+                </div>
+
+                {% if compras %}
+                <div class="table-responsive">
+                    <table id="compras-cliente-table" class="table tabla-mov w-100">
+                        <thead>
+                            <tr role="row">
+                                <th>N° Venta</th>
+                                <th>Fecha</th>
+                                <th>Comprobante</th>
+                                <th>N° documento</th>
+                                <th>Canal</th>
+                                <th>Método de pago</th>
+                                <th>Total</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for compra in compras %}
+                            <tr{% if compra.venta_eliminado %} class="fila-anulada"{% endif %}>
+                                <td><span class="mov-numdoc">#{{ compra.venta_id }}</span></td>
+                                <td data-order="{{ compra.venta_fecha_venta|date:'Y-m-d H:i:s' }}"><span class="mov-fecha">{{ compra.venta_fecha_venta|date:"d/m/Y H:i" }}</span></td>
+                                <td><span class="mov-prod-tipo">{{ compra.venta_tipo_comprobante }}</span></td>
+                                <td><span class="mov-numdoc">{{ compra.venta_nro_documento }}</span></td>
+                                <td><span class="mov-prod-tipo">{% if compra.venta_online %}Online{% else %}Tienda{% endif %}</span></td>
+                                <td><span class="mov-prod-tipo">{{ compra.metodo_pago.metodo_pago_descrip|capfirst }}</span></td>
+                                <td><span class="mov-precio vigente">{{ compra.venta_total }}</span></td>
+                                <td>
+                                    {% if compra.venta_eliminado %}
+                                    <span class="badge bg-danger" title="{{ compra.venta_anulada_motivo|default:'' }}">Anulada</span>
+                                    {% elif compra.venta_online and not compra.venta_online_entregado %}
+                                    <span class="badge bg-warning">Por entregar</span>
+                                    {% else %}
+                                    <span class="badge bg-success">Completada</span>
+                                    {% endif %}
+                                </td>
+                                <td><a href="{% url 'detalle_venta' compra.venta_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver venta"><i class="bx bx-show"></i></a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Este cliente todavía no tiene compras registradas.</p>
+                {% endif %}
             </div>
         </div>
     </div>
 </div>
 
 {% endblock%}
+
+{% block extra_js %}
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
+<script>
+    $(function () {
+        if ($('#compras-cliente-table').length) {
+            $('#compras-cliente-table').DataTable({
+                pageLength: 5,
+                lengthMenu: [5, 10, 25, 50],
+                order: [[1, 'desc']],
+                columnDefs: [{ orderable: false, targets: 8 }],
+            });
+        }
+    });
+</script>
+{% endblock %}
 

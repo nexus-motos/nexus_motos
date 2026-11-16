@@ -2,7 +2,10 @@
 {% load static %}
 
 {% block extra_css %}
-<!-- <link rel="stylesheet" href="{% static 'tienda/css/detalle_proveedor_estilos.css' %}">  -->
+<link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
+<link rel="stylesheet" href="{% static 'tienda/css/anular_ingreso.css' %}?v=2" />
 {% endblock %} 
 
 {% block content %}
@@ -68,12 +71,81 @@
                         <p class="mb-0 fw-semibold">{{ proveedor.proveedor_cta_bco|default:"-"|linebreaksbr }}</p>
                     </div>
                     <div class="col-md-4 mb-4">
-                        <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-category me-1"></i> Categoría (productos)</h6>
-                        <p class="mb-0 fw-semibold">{{ proveedor.proveedor_categoria|default:"-"|linebreaksbr }}</p>
+                        <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-category me-1"></i> Tipo de suministro</h6>
+                        <p class="mb-0 fw-semibold">{{ proveedor.proveedor_suministro|default:"-"|linebreaksbr }}</p>
                     </div>
                     <div class="col-md-4 mb-4">
                         <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-note me-1"></i> Descripción</h6>
                         <p class="mb-0 fw-semibold">{{ proveedor.proveedor_descripcion|default:"-"|linebreaksbr }}</p>
+                    </div>
+                    <div class="col-12"><hr class="mt-0"></div>
+
+                    <!-- HISTORIAL DE COMPRAS -->
+                    <div class="col-12">
+                        <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-receipt me-1"></i> Historial de compras</h6>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <div class="p-3 rounded bg-lighter">
+                                    <small class="text-muted d-block">Compras realizadas</small>
+                                    <span class="fs-4 fw-semibold">{{ resumen_compras.cantidad }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="p-3 rounded bg-lighter">
+                                    <small class="text-muted d-block">Total comprado</small>
+                                    <span class="fs-4 fw-semibold">S/ {{ resumen_compras.total|default:0|floatformat:2 }}</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="p-3 rounded bg-lighter">
+                                    <small class="text-muted d-block">Última compra</small>
+                                    <span class="fs-4 fw-semibold">{% if resumen_compras.ultima %}{{ resumen_compras.ultima|date:"d/m/Y" }}{% else %}-{% endif %}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if compras %}
+                        <div class="table-responsive">
+                            <table id="compras-proveedor-table" class="table tabla-mov w-100">
+                                <thead>
+                                    <tr role="row">
+                                        <th>N° Compra</th>
+                                        <th>Fecha</th>
+                                        <th>Tipo documento</th>
+                                        <th>N° documento</th>
+                                        <th>Subtotal</th>
+                                        <th>IGV</th>
+                                        <th>Total</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for compra in compras %}
+                                    <tr{% if compra.entrada_anulada %} class="fila-anulada"{% endif %}>
+                                        <td><span class="mov-numdoc">#{{ compra.entrada_id }}</span></td>
+                                        <td data-order="{{ compra.entrada_fecha|date:'Y-m-d H:i:s' }}"><span class="mov-fecha">{{ compra.entrada_fecha|date:"d/m/Y H:i" }}</span></td>
+                                        <td><span class="mov-prod-tipo">{{ compra.tipo_doc_almacen.tipo_doc_almacen_descripcion }}</span></td>
+                                        <td><span class="mov-numdoc">{{ compra.entrada_num_doc }}</span></td>
+                                        <td><span class="mov-numdoc">{{ compra.entrada_subtotal }}</span></td>
+                                        <td><span class="mov-numdoc">{{ compra.entrada_costo_igv }}</span></td>
+                                        <td><span class="mov-precio vigente">{{ compra.entrada_costo_total }}</span></td>
+                                        <td>
+                                            {% if compra.entrada_anulada %}
+                                            <span class="badge bg-danger" title="{{ compra.entrada_anulada_motivo }}">Anulada</span>
+                                            {% else %}
+                                            <span class="badge bg-success">Activa</span>
+                                            {% endif %}
+                                        </td>
+                                        <td><a href="{% url 'detalle_ingreso' compra.entrada_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver compra"><i class="bx bx-show"></i></a></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">Todavía no se han registrado compras a este proveedor.</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -82,4 +154,21 @@
 </div>
 
 {% endblock%}
+
+{% block extra_js %}
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
+<script>
+    $(function () {
+        if ($('#compras-proveedor-table').length) {
+            $('#compras-proveedor-table').DataTable({
+                pageLength: 5,
+                lengthMenu: [5, 10, 25, 50],
+                order: [[1, 'desc']],
+                columnDefs: [{ orderable: false, targets: 8 }],
+            });
+        }
+    });
+</script>
+{% endblock %}
 

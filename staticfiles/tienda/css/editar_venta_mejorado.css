@@ -1,0 +1,70 @@
+/* Estilo de "Editar venta": mismo panel suave que "Editar compra" */
+:root {
+  --ev-borde: #e4e8f0;
+  --ev-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --ev-tenue: #6b7385;
+}
+
+#formEditarVenta .panel-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1.25rem;
+  margin-top: 0.75rem;
+  padding: 1rem 1.25rem 1.1rem;
+  background: var(--ev-suave);
+  border-radius: 14px;
+}
+
+#formEditarVenta .span-2 {
+  grid-column: 1 / -1;
+}
+
+#formEditarVenta .form-group label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--ev-tenue);
+}
+
+#formEditarVenta .form-control {
+  border-radius: 10px;
+  border-color: var(--ev-borde);
+  background-color: #fbfcfe;
+}
+
+#formEditarVenta .form-control:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#formEditarVenta .form-control[readonly] {
+  background-color: transparent;
+  border-style: dashed;
+  color: var(--ev-tenue);
+}
+
+#formEditarVenta .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+#formEditarVenta .aviso-edicion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  background: #fff9db;
+  border-left: 4px solid #f1d77a;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: #5c4a00;
+}
+
+@media (max-width: 768px) {
+  #formEditarVenta .panel-datos { grid-template-columns: 1fr; }
+}

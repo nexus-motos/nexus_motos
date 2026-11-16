@@ -4,6 +4,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/lista_articulos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
 {% endblock %}
 
 {% block content %}
@@ -12,57 +14,69 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Lista de Artículos</h4>
+                <h4 class="m-0 me-2 text-primary">Lista de Productos</h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
+                            {% if perm.almacen_editar %}
                             <a href="{% url 'agregar_articulos' %}" class="btn btn-primary btn-flat">
                                 <i class="bx bx-plus-circle"></i> Agregar
                             </a>
+                            {% endif %}
                         </div>
-                    </div>    
+                    </div>
                 </div>
               </div>
             </div>
             <div class="card-body">
+                {% csrf_token %}
+                <ul class="nav nav-tabs mb-3" id="articulos-tabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-filtro="con">En stock</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="sin">Sin stock</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="todos">Todos</button></li>
+                </ul>
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <div class="table-responsive text-nowrap">
-                            <table id="productos-table" class="table table-bordered text-center w-100">
-                                <thead class="table-primary">
+                        <div class="table-responsive">
+                            <table id="productos-table" class="table tabla-mov w-100">
+                                <thead>
                                     <tr role="row">
-                                        <th class="text-center">Marca</th>
-                                        <th class="text-center">Modelo</th>
-                                        <th class="text-center">Motor</th>
-                                        <th class="text-center">Categoría</th>
-                                        <th class="text-center">Descuento</th>
-                                        <th class="text-center">Stock</th>
-                                        <th class="text-center">Fecha Registro</th>
-                                        <th class="text-center">Estado</th>
-                                        <th class="text-center">Acciones</th>
+                                        <th>Código</th>
+                                        <th>Tipo</th>
+                                        <th>Marca</th>
+                                        <th>Modelo</th>
+                                        {% if perm.ver_costos %}<th>Precio costo (sin IGV)</th>{% endif %}
+                                        <th>Precio venta (inc IGV)</th>
+                                        <th>Stock físico</th>
+                                        <th>Stock mínimo</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="table-border-bottom-0">
+                                <tbody>
                                     {% for producto in productos %}
-                                    <tr>
-                                        <td>{{ producto.prod_marca }}</td>
-                                        <td>{{ producto.prod_modelo }}</td>
-                                        <td>{{ producto.prod_motor }}</td>
-                                        <td>{{ producto.prod_categoria }}</td>
-                                        <td>{{ producto.descuento_porcentaje }}%</td>
+                                    <tr data-stock="{{ producto.stock_actual }}">
+                                        <td><span class="mov-numdoc">{{ producto.prod_codigo_interno }}</span><span class="mov-sub">Código</span></td>
+                                        <td><span class="mov-prod-tipo">{{ producto.prod_tipo|capfirst }}</span><span class="mov-sub">Tipo</span></td>
+                                        <td><span class="mov-prod-tipo">{{ producto.prod_marca|capfirst }}</span><span class="mov-sub">Marca</span></td>
+                                        <td><span class="mov-prod-tipo">{{ producto.prod_modelo }}</span><span class="mov-sub">Modelo</span></td>
+                                        {% if perm.ver_costos %}
+                                        <td><span class="mov-numdoc">{% if producto.precio_costo is not None %}S/ {{ producto.precio_costo|floatformat:2 }}{% else %}-{% endif %}</span><span class="mov-sub">Precio costo (sin IGV)</span></td>
+                                        {% endif %}
+                                        <td><span class="mov-precio {% if producto.precio_venta is not None %}vigente{% else %}sin-stock{% endif %}">{% if producto.precio_venta is not None %}S/ {{ producto.precio_venta|floatformat:2 }}{% else %}-{% endif %}</span><span class="mov-sub">Precio venta (inc IGV)</span></td>
                                         <td>
-                                            <span>{{ producto.stock_actual }}</span>
+                                            <span class="mov-numdoc">{{ producto.stock_actual }}</span>
                                             {% if producto.stock_actual == 0 %}
-                                                <span class="badge bg-label-danger me-1 badge-stock">Agotado</span>
+                                                <span class="badge bg-label-danger badge-stock">Agotado</span>
                                             {% elif producto.stock_actual <= producto.stock_minimo %}
-                                                <span class="badge bg-label-warning me-1 badge-stock">Por agotar</span>
+                                                <span class="badge bg-label-warning badge-stock">Por agotar</span>
                                             {% else %}
-                                                <span class="badge bg-label-success me-1 badge-stock">Disponible</span> <!-- badge bg-success text-white ms-2  -->
+                                                <span class="badge bg-label-success badge-stock">Disponible</span>
                                             {% endif %}
-                                            
                                         </td>
-                                        <td>{{ producto.prod_fecha_registro|date:"Y-m-d H:i:s" }}</td>
+                                        <td><span class="mov-numdoc">{{ producto.stock_minimo }}</span><span class="mov-sub">Stock mínimo</span></td>
                                         <td>
+                                            {% if perm.almacen_editar %}
                                             <label class="switch">
                                                 <input type="checkbox"
                                                     class="toggle-estado"
@@ -75,10 +89,16 @@
                                                     <span class="text-off">OFF</span>
                                                 </span>
                                             </label>
+                                            {% elif producto.prod_estado %}
+                                            <span class="badge bg-label-success">Activo</span>
+                                            {% else %}
+                                            <span class="badge bg-label-secondary">Inactivo</span>
+                                            {% endif %}
+                                            <span class="mov-sub">Estado</span>
                                         </td>
                                         <td>
                                             <a href="{% url 'detalle_articulo' producto.prod_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
-                                            {% if producto.prod_estado %}
+                                            {% if producto.prod_estado and perm.almacen_editar %}
                                             <a href="{% url 'editar_articulo' producto.prod_id %}" class="btn btn-sm btn-icon btn-outline-success" title="Editar"><i class="bx bx-pencil"></i></a>
                                             {% endif %}
                                         </td>
@@ -92,7 +112,7 @@
             </div>
         </div>
     </div>
-</div>            
+</div>
 
 {% endblock%}
 

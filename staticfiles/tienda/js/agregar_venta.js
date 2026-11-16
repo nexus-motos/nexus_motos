@@ -1,6 +1,47 @@
 document.addEventListener('DOMContentLoaded', function () {
+    // Una línea por producto, o por (producto, variante) si el producto maneja color/talla. La clave es "id" o "id-idVariante".
     const articulosSeleccionados = {};
     let igvPorcentaje = 18;
+
+    // Aviso con SweetAlert2 (igual que el resto del sistema) en lugar del alert() nativo del navegador.
+    // Las clases mi-popup-sw / mi-container-sw lo dejan por encima del modal "Seleccionar artículos".
+    function avisar(mensaje) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Revisa los datos',
+        text: mensaje,
+        confirmButtonText: 'Aceptar',
+        customClass: { popup: 'mi-popup-sw', container: 'mi-container-sw' }
+      });
+    }
+
+    // Variantes activas de cada producto con su stock: { idProducto: [{id, color, talla, etiqueta, codigo, stock}] }
+    const VARIANTES = JSON.parse((document.getElementById('variantes-data') || { textContent: '{}' }).textContent);
+
+    // En el modal, los productos con variantes llevan un selector (COLOR / TALLA y su stock) en la columna "Variante".
+    // Se agrega antes de iniciar DataTables para que viaje con la fila.
+    Object.keys(VARIANTES).forEach(function (prodId) {
+      const fila = document.getElementById(`prod_${prodId}`);
+      if (!fila) return;
+      const celda = fila.querySelector('td.celda-variante');
+      const select = document.createElement('select');
+      select.className = 'form-select form-select-sm sel-variante';
+      select.id = `varsel_${prodId}`;
+      select.add(new Option('Variante...', ''));
+      VARIANTES[prodId].forEach(function (v) {
+        const opcion = new Option(`${v.etiqueta} (${v.stock})`, v.id);
+        if (v.stock <= 0) opcion.disabled = true;
+        select.add(opcion);
+      });
+      celda.textContent = '';
+      celda.appendChild(select);
+    });
+
+    // Variante elegida para un producto: null si no maneja variantes, false si aún no eligió ninguna
+    window.varianteElegida = function (prodId) {
+      const select = document.getElementById(`varsel_${prodId}`);
+      return select ? (select.value || false) : null;
+    };
 
     var tablaPrd = $('#tablaProductosDT').DataTable({
       paging: false,
@@ -9,12 +50,13 @@ document.addEventListener('DOMContentLoaded', function () {
       fixedHeader: true,
       autoWidth: false,
       language: {
-        info: "Mostrando _TOTAL_ articulos",
-        infoEmpty: "No hay articulos disponibles",
-        zeroRecords: "No se encontraron articulos",
-        emptyTable: "No hay articulos en la tabla",
+        info: "Mostrando _TOTAL_ productos",
+        infoEmpty: "No hay productos disponibles",
+        zeroRecords: "No se encontraron productos",
+        emptyTable: "No hay productos en la tabla",
       },
-      order: [[1, 'asc'], ]
+      columnDefs: [{ orderable: false, targets: [0, 6, 7] }],  // imagen, variante y botón "+"
+      order: [[2, 'asc'], [3, 'asc'], [4, 'asc']]              // tipo, marca, modelo
     });
 
     // Al abrir el modal, reajusta columnas
@@ -31,10 +73,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const ventaTotalSpan = document.getElementById('venta_total_span');
     const metodoPagoSelect = document.getElementById('metodo_pago');
     const montoEfectivoInput = document.getElementById('monto_efectivo');
-    const numCuotasInput = document.getElementById('num_cuotas');
-    const tasaInteresInput = document.getElementById('tasa_interes');
+    const montoTransferenciaInput = document.getElementById('monto_transferencia');
+    const comprobanteTransferenciaSeccion = document.getElementById('comprobante_transferencia_seccion');
+    const comprobanteTransferenciaInput = document.getElementById('comprobante_transferencia');
 
-    const financiamientoSeccion = document.getElementById('financiamiento_seccion');
     const errorSpan = document.getElementById('error_efectivo');
     
     const overlay = document.getElementById('loadingOverlay');
@@ -48,36 +90,31 @@ document.addEventListener('DOMContentLoaded', function () {
     metodoPagoSelect.addEventListener('change', function () {
       const metodo = this.options[this.selectedIndex].text.toLowerCase();
       const totalVenta = parseFloat(ventaTotalSpan.textContent) || 0;
-      financiamientoSeccion.style.display = 'none';
       errorSpan.style.display = 'none';
-      tasaInteresInput.value = '0.00';
-  
+
       if (metodo === 'efectivo') {
         montoEfectivoInput.value = totalVenta.toFixed(2);
         montoEfectivoInput.readOnly = true;
-        numCuotasInput.value = '0';
-      } else if (metodo === 'credito') {
+      } else if (metodo === 'transferencia') {
         montoEfectivoInput.value = '0.00';
         montoEfectivoInput.readOnly = true;
-        numCuotasInput.value = '1';
-        financiamientoSeccion.style.display = 'block';
-      } else if (metodo === 'mixto') {
+      } else if (metodo === 'efectivo/transferencia') {
         montoEfectivoInput.value = '';
         montoEfectivoInput.readOnly = false;
-        numCuotasInput.value = '1';
-        financiamientoSeccion.style.display = 'block';
       }
-  
-      actualizarFinanciamiento();
+
+      const requiereComprobante = (metodo === 'transferencia' || metodo === 'efectivo/transferencia');
+      comprobanteTransferenciaSeccion.style.display = requiereComprobante ? 'flex' : 'none';
+      comprobanteTransferenciaInput.required = requiereComprobante;
+      if (!requiereComprobante) comprobanteTransferenciaInput.value = '';
+
+      actualizarMontoTransferencia();
     });
-  
+
     montoEfectivoInput.addEventListener('input', function () {
-        actualizarFinanciamiento();
+        actualizarMontoTransferencia();
     });
-  
-    document.getElementById('num_cuotas').addEventListener('input', actualizarFinanciamiento);
-    document.getElementById('tasa_interes').addEventListener('input', actualizarFinanciamiento);
-  
+
     document.getElementById("comprobante").addEventListener("change", function () {
         const selected = this.options[this.selectedIndex];
         const descripcion = selected.getAttribute("data-descripcion");
@@ -107,7 +144,7 @@ document.addEventListener('DOMContentLoaded', function () {
         e.preventDefault();
         const tablaArticulos = document.querySelector("#tablaArticulos tbody");
         if (tablaArticulos.children.length === 0) {
-            alert("Debe agregar al menos un artículo a la venta.");
+            avisar("Debe agregar al menos un producto a la venta.");
             return;
         }
 
@@ -118,13 +155,13 @@ document.addEventListener('DOMContentLoaded', function () {
             const stock = art.stock;
 
             if (isNaN(cantidad) || cantidad <= 0 || art.precio <= 0) {
-                alert("La cantidad y el precio deben ser mayores a cero.");
+                avisar("La cantidad y el precio deben ser mayores a cero.");
                 return;
             }
 
             // VALIDACIÓN DE STOCK
             if (cantidad > stock) {
-                alert(`La cantidad del producto con ID ${id} supera el stock disponible (${stock}).`);
+                avisar(`La cantidad de ${art.nombre}${art.etiqueta ? ' ' + art.etiqueta : ''} supera el stock disponible (${stock}).`);
                 inputCantidad.classList.add('is-invalid'); // Marca el input en rojo
                 return;
             } else {
@@ -135,28 +172,29 @@ document.addEventListener('DOMContentLoaded', function () {
         const totalVentaF = parseFloat(ventaTotalSpan.textContent) || 0;
         const montoEfectivoF = parseFloat(montoEfectivoInput.value) || 0;
         const metodoF = metodoPagoSelect.options[metodoPagoSelect.selectedIndex].text.toLowerCase();
-        const cuotas = parseInt(numCuotasInput.value);
-        const interes = parseFloat(tasaInteresInput.value);
 
-        if (metodoF === 'credito' || metodoF === 'mixto') {
-            if (isNaN(cuotas) || cuotas <= 0) {
-                alert("N° Cuotas no puede estar vacío o ser 0.");
-                return;
-            }
-            if (isNaN(interes)) {
-                alert("Tasa Interés no puede estar vacío");
-                return;
-            }
-        }
-
-        if (metodoF === 'mixto' && (montoEfectivoF === 0 || montoEfectivoF >= totalVentaF)) {
-            alert("Verifica el monto en efectivo antes de continuar.");
+        if (metodoF === 'efectivo/transferencia' && (montoEfectivoF === 0 || montoEfectivoF >= totalVentaF)) {
+            avisar("Verifica el monto en efectivo antes de continuar.");
             return;
         }
 
+        if (metodoF === 'transferencia' || metodoF === 'efectivo/transferencia') {
+            const archivo = comprobanteTransferenciaInput.files[0];
+            const extensionesPermitidas = ["image/jpeg", "image/jpg", "image/png"];
+            if (!archivo) {
+                avisar("Debe adjuntar el comprobante de transferencia.");
+                return;
+            }
+            if (!extensionesPermitidas.includes(archivo.type)) {
+                avisar("El comprobante de transferencia debe ser una imagen (.jpg, .jpeg, .png).");
+                return;
+            }
+        }
+
         document.getElementById("productos_json").value = JSON.stringify(
-            Object.entries(articulosSeleccionados).map(([id, datos]) => ({
-              id: parseInt(id),
+            Object.entries(articulosSeleccionados).map(([clave, datos]) => ({
+              id: parseInt(datos.prodId),
+              variante_id: datos.varianteId,
               cantidad: datos.cantidad,
               precio: datos.precio,
               costo: datos.costo,
@@ -165,63 +203,125 @@ document.addEventListener('DOMContentLoaded', function () {
             }))
         );
 
-        this.submit();
+        // Resumen de la venta: nada se guarda hasta que se confirma en el modal
+        const form = this;
+        const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const textoOpcion = sel => esc(sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '');
+        const dinero = v => (parseFloat(v) || 0).toFixed(2);
+
+        const filasResumen = Object.keys(articulosSeleccionados).map(function (clave) {
+            const art = articulosSeleccionados[clave];
+            return `<tr><td class="text-start">${esc(art.nombre)}${art.etiqueta ? `<br><small class="text-muted">${esc(art.etiqueta)}</small>` : ''}</td>` +
+                   `<td>${art.cantidad}</td>` +
+                   `<td>${document.getElementById(`psin_${clave}`).textContent}</td>` +
+                   `<td>${document.getElementById(`total_${clave}`).textContent}</td></tr>`;
+        }).join('');
+
+        const conTransferencia = metodoF === 'transferencia' || metodoF === 'efectivo/transferencia';
+        const archivoComprobante = comprobanteTransferenciaInput.files[0];
+        const htmlResumen = `
+          <div class="text-start small">
+            <div><b>Cliente:</b> ${textoOpcion(document.getElementById('cliente'))}</div>
+            <div><b>Comprobante:</b> ${textoOpcion(document.getElementById('comprobante'))} ${esc(document.getElementById('venta_nro_documento').value)}</div>
+            <table class="table table-sm mt-2 mb-2">
+              <thead><tr><th class="text-start">Producto</th><th>Cant.</th><th>Precio und (sin IGV)</th><th>Total (sin IGV)</th></tr></thead>
+              <tbody>${filasResumen}</tbody>
+            </table>
+            <div class="text-end">Subtotal: <b>S/ ${ventaSubtotalSpan.textContent}</b>
+              · IGV: <b>S/ ${ventaIGVSpan.textContent}</b>
+              · Total: <b>S/ ${ventaTotalSpan.textContent}</b></div>
+            <hr class="my-2">
+            <div><b>Método de pago:</b> ${textoOpcion(metodoPagoSelect)}</div>
+            <div><b>Efectivo:</b> S/ ${dinero(montoEfectivoInput.value)} · <b>Transferencia:</b> S/ ${dinero(document.getElementById('monto_transferencia').value)}</div>
+            ${conTransferencia && archivoComprobante ? `<div><b>Comprobante de transferencia:</b> ${esc(archivoComprobante.name)}</div>` : ''}
+          </div>`;
+
+        Swal.fire({
+            icon: 'question',
+            title: 'Confirma la venta',
+            html: htmlResumen,
+            width: 720,
+            showCancelButton: true,
+            confirmButtonText: 'Confirmar venta',
+            cancelButtonText: 'Volver a revisar',
+            customClass: { popup: 'mi-popup-sw', container: 'mi-container-sw' }
+        }).then(function (r) {
+            if (!r.isConfirmed) return;
+            overlay.style.display = 'flex';
+            form.submit();
+        });
     });
 
 
-    function actualizarFinanciamiento() {
+    function actualizarMontoTransferencia() {
       const totalVenta = parseFloat(ventaTotalSpan.textContent) || 0;
       const montoEfectivo = parseFloat(montoEfectivoInput.value) || 0;
-      const montoFinanciar = Math.max(0, totalVenta - montoEfectivo);
+      const montoTransferencia = Math.max(0, totalVenta - montoEfectivo);
       const metodo = metodoPagoSelect.options[metodoPagoSelect.selectedIndex].text.toLowerCase();
       errorSpan.style.display = 'none';
-  
-      document.getElementById('monto_financiar_span').textContent = montoFinanciar.toFixed(2);
-      document.getElementById('monto_financiar').value = montoFinanciar.toFixed(2);
-  
-      const cuotas = parseInt(document.getElementById('num_cuotas').value) || 0;
-      const interes = parseFloat(document.getElementById('tasa_interes').value) || 0;
-  
-      const interesTotal = montoFinanciar * (interes / 100);
-      const totalConInteres = montoFinanciar + interesTotal;
-      const pagoMensual = cuotas > 0 ? totalConInteres / cuotas : 0;
-  
-      document.getElementById('total_interes').value = interesTotal.toFixed(2);
-      document.getElementById('total_financiamiento').value = totalConInteres.toFixed(2);
-      document.getElementById('pago_mensual').value = pagoMensual.toFixed(2);
 
-      if (metodo === 'mixto' && montoEfectivo >= totalVenta) {
+      montoTransferenciaInput.value = montoTransferencia.toFixed(2);
+
+      if (metodo === 'efectivo/transferencia' && montoEfectivo >= totalVenta) {
             errorSpan.style.display = 'inline';
       }
-
     }
   
-    window.agregarArticulo = function (id, nombre, modelo, marca, categoria, descuento, stock, precioVenta, utilidad) {
-      if (articulosSeleccionados[id]) return;
-  
-      const stockFinal = parseInt(stock);
-      articulosSeleccionados[id] = { cantidad: 1, precio: 0, descuento: descuento, stock: stockFinal };
-      
+    window.agregarArticulo = function (id, tipo, codigo, marca, modelo, imagen, descuento, stock, precioVenta, utilidad, variante) {
+      const nombre = `${tipo} ${marca} ${modelo}`;  // para los avisos
+      // Producto con variantes: se agrega la variante elegida y su stock es el de esa variante
+      const variantesProducto = VARIANTES[id] || [];
+      let clave = String(id);
+      let stockFinal = parseInt(stock);
+      let etiqueta = '';
+      let varianteId = null;
+      if (variantesProducto.length) {
+        if (!variante) {
+          avisar('Elige la variante (color/talla) antes de agregar el producto.');
+          return;
+        }
+        const elegida = variantesProducto.find(function (v) { return String(v.id) === String(variante); });
+        if (!elegida) {
+          avisar('La variante elegida no es válida.');
+          return;
+        }
+        clave = `${id}-${elegida.id}`;
+        stockFinal = elegida.stock;
+        etiqueta = elegida.etiqueta;
+        varianteId = elegida.id;
+      }
+      if (articulosSeleccionados[clave]) return;
+
+      articulosSeleccionados[clave] = { prodId: id, varianteId: varianteId, nombre: nombre, etiqueta: etiqueta, cantidad: 1, precio: 0, descuento: descuento, stock: stockFinal };
+
       // El precio ya llega calculado con margen desde el backend (TblKardex.precio_venta)
       const precioFinal = parseFloat(precioVenta).toFixed(2);
 
+      // El precio con IGV (el que usa el sistema) va en un campo oculto; en pantalla se ve sin IGV
       const fila = `
-        <tr id="fila_${id}">
-          <td>${nombre}</td>
-          <td>${modelo}</td>
+        <tr id="fila_${clave}">
+          <td class="celda-tipo">
+            <div class="d-flex align-items-center">
+              <img src="${imagen}" alt="Foto" class="foto-mini me-2">
+              <span>${tipo}${etiqueta ? `<br><small class="text-muted">${etiqueta}</small>` : ''}</span>
+            </div>
+          </td>
+          <td>${codigo}</td>
           <td>${marca}</td>
-          <td>${categoria}</td>
-          <td><input type="number" class="form-control cantidad" value="1" min="1" max="${stockFinal}" step="1" id="cant_${id}" required></td>
-          <td><input type="number" min="0" class="form-control" value="${precioFinal}" id="precio_${id}" readonly></td>
-          <td><span id="costo_${id}">0.00</span></td>
-          <td class="${ parseFloat(descuento) <= 0 ? 'sinDscto' : ''}"><span id="desc_${id}">0.00</span></td>
-          <td><span id="total_${id}">0.00</span></td>
-          <td><button type="button" class="btn btn-danger btn-sm" onclick="eliminarArticulo(${id})"><i class="bx bx-x"></i></button></td>
+          <td>${modelo}</td>
+          <td><input type="number" class="form-control cantidad" value="1" min="1" max="${stockFinal}" step="1" id="cant_${clave}" required></td>
+          <td>
+            <input type="hidden" value="${precioFinal}" id="precio_${clave}">
+            <span id="psin_${clave}">0.00</span>
+          </td>
+          <td><span id="total_${clave}">0.00</span></td>
+          <td><button type="button" class="btn btn-danger btn-sm" onclick="eliminarArticulo('${clave}')"><i class="bx bx-x"></i></button></td>
         </tr>`;
       tablaArticulosBody.insertAdjacentHTML('beforeend', fila);
-      document.querySelector(`#prod_${id} button`).disabled = true;
-  
-      actualizarSubtotal(id);
+      // Sin variantes el producto se agrega una sola vez; con variantes se pueden sumar varias combinaciones
+      if (!varianteId) document.querySelector(`#prod_${id} button`).disabled = true;
+
+      actualizarSubtotal(clave);
     }
 
     $(document).on('input', '.cantidad', function () {
@@ -254,9 +354,10 @@ document.addEventListener('DOMContentLoaded', function () {
       const descuento = costo * (dcto / 100);
       const total = costo - descuento;
   
-      document.getElementById(`costo_${id}`).textContent = costo.toFixed(2);
-      document.getElementById(`desc_${id}`).textContent = descuento.toFixed(2);
-      document.getElementById(`total_${id}`).textContent = total.toFixed(2);
+      // En pantalla: precio y total sin IGV (el sistema trabaja con el precio con IGV)
+      const factorIgv = 1 + igvPorcentaje / 100;
+      document.getElementById(`psin_${id}`).textContent = (precio / factorIgv).toFixed(2);
+      document.getElementById(`total_${id}`).textContent = (total / factorIgv).toFixed(2);
   
       articulosSeleccionados[id].cantidad = cantidad;
       articulosSeleccionados[id].precio = precio;
@@ -267,10 +368,11 @@ document.addEventListener('DOMContentLoaded', function () {
       actualizarTotales();
     }
   
-    window.eliminarArticulo = function (id) {
-      delete articulosSeleccionados[id];
-      document.getElementById(`fila_${id}`).remove();
-      document.querySelector(`#prod_${id} button`).disabled = false;
+    window.eliminarArticulo = function (clave) {
+      const art = articulosSeleccionados[clave];
+      delete articulosSeleccionados[clave];
+      document.getElementById(`fila_${clave}`).remove();
+      if (art && !art.varianteId) document.querySelector(`#prod_${art.prodId} button`).disabled = false;
       actualizarTotales();
     }
   
@@ -295,9 +397,11 @@ document.addEventListener('DOMContentLoaded', function () {
       const metodo = metodoPagoSelect.options[metodoPagoSelect.selectedIndex].text.toLowerCase();
       if (metodo === 'efectivo') {
         montoEfectivoInput.value = total.toFixed(2);
+      } else if (metodo === 'transferencia') {
+        montoEfectivoInput.value = '0.00';
       }
-  
-      actualizarFinanciamiento();
+
+      actualizarMontoTransferencia();
     }
 
     /*****  AGREGAR CLIENTE  ******/
@@ -388,9 +492,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     const selectCliente = document.getElementById('cliente');
                     const option = document.createElement('option');
                     option.value = data.cliente.id;
-                    option.text = data.cliente.nombre;
+                    option.dataset.dni = data.cliente.documento || '';
+                    option.text = (data.cliente.documento ? `${data.cliente.documento} - ${data.cliente.nombre}` : data.cliente.nombre).toUpperCase();
                     option.selected = true;
                     selectCliente.appendChild(option);
+                    selectCliente.dispatchEvent(new Event('change'));   // actualiza el buscador por DNI
 
                 } else {
                     modalContent.innerHTML = data.html;

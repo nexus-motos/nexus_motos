@@ -193,11 +193,63 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const onlyDigits = /^\d+$/;
 
 function validateFacturaFields(data) {
-  // RUC 11 dígitos, email válido
+  // RUC de 11 dígitos con razón social y dirección ya autocompletadas desde Factiliza (el usuario solo escribe el RUC)
   if (!onlyDigits.test(data.ruc || '') || String(data.ruc || '').length !== 11) return false;
-  if (!emailRegex.test(data.correo || '')) return false;
-  if (!data.razon_social || !data.direccion || !data.telefono) return false;
-  return true;
+  return Boolean(data.razon_social && data.direccion);
+}
+
+// RUC -> razón social y dirección (Factiliza). El usuario solo escribe el RUC; los otros dos campos son de solo lectura.
+// `alCambiar` se llama cada vez que cambia el estado, para revalidar el formulario.
+function enlazarRuc(inputRuc, inputRazon, inputDireccion, estadoEl, alCambiar) {
+  let peticion = 0;   // descarta la respuesta de una consulta anterior si el usuario siguió escribiendo
+
+  function mostrar(mensaje, clase) {
+    estadoEl.textContent = mensaje || '';
+    estadoEl.className = 'form-text estado-ruc ' + (clase || '');
+    inputRuc.classList.toggle('is-invalid', clase === 'text-danger');
+    inputRuc.classList.toggle('is-valid', clase === 'text-success');
+  }
+  function vaciar() {
+    inputRazon.value = '';
+    inputDireccion.value = '';
+  }
+
+  inputRuc.addEventListener('input', async () => {
+    inputRuc.value = inputRuc.value.replace(/\D/g, '');   // solo números
+    const ruc = inputRuc.value;
+    const id = ++peticion;
+    vaciar();
+    if (ruc.length < 11) {
+      mostrar('');
+      if (alCambiar) alCambiar();
+      return;
+    }
+    mostrar('Consultando RUC…', 'text-muted');
+    if (alCambiar) alCambiar();
+    try {
+      const res = await fetch(`/catalogo/carrito/ruc/consultar/?ruc=${encodeURIComponent(ruc)}`);
+      const js = await res.json();
+      if (id !== peticion) return;
+      if (js.success) {
+        inputRazon.value = js.razon_social || '';
+        inputDireccion.value = js.direccion || '';
+        mostrar('RUC encontrado', 'text-success');
+      } else {
+        mostrar(js.error || 'No encontramos ese RUC.', 'text-danger');
+      }
+    } catch (e) {
+      if (id === peticion) mostrar('No pudimos consultar el RUC. Inténtalo de nuevo.', 'text-danger');
+    } finally {
+      if (id === peticion && alCambiar) alCambiar();
+    }
+  });
+}
+
+// Borra el mensaje y las marcas de validación del RUC dentro de un contenedor (al cancelar o desmarcar la factura)
+function limpiarEstadoRuc(contenedor) {
+  const estado = contenedor.querySelector('.estado-ruc');
+  if (estado) { estado.textContent = ''; estado.className = 'form-text estado-ruc'; }
+  contenedor.querySelectorAll('[name="ruc"]').forEach(i => i.classList.remove('is-invalid', 'is-valid'));
 }
 
 function setReadonly(formEl, readonly) {
@@ -227,6 +279,10 @@ if (checkFactura) {
   const btnCancelFactura = document.getElementById('cancel-factura');
   const btnSaveFactura = document.getElementById('save-factura');
 
+  // El RUC autocompleta razón social y dirección (Factiliza)
+  enlazarRuc(formFactura.elements.ruc, formFactura.elements.razon_social, formFactura.elements.direccion,
+             formFactura.querySelector('.estado-ruc'));
+
   checkFactura.addEventListener('change', () => {
     if (checkFactura.checked) {
       // Si marca, abrimos modal
@@ -248,6 +304,7 @@ if (checkFactura) {
           if (result.isConfirmed) {
             checkFactura.checked = false;
             formFactura.reset();
+            limpiarEstadoRuc(formFactura);
             window.FACTURA_GUARDADA = false;
             fetch('/catalogo/carrito/factura/clear/', { 
               method: 'POST', 
@@ -264,6 +321,7 @@ if (checkFactura) {
   btnCancelFactura.addEventListener('click', () => {
     checkFactura.checked = false;
     formFactura.reset();
+    limpiarEstadoRuc(formFactura);
     fetch('/catalogo/carrito/factura/clear/', { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } });
     window.FACTURA_GUARDADA = false;
   });
@@ -274,7 +332,7 @@ if (checkFactura) {
     if (!validateFacturaFields(data)) {
       Swal.fire({
           title: 'Datos incompletos',
-          text: 'Por favor completa correctamente RUC (11 dígitos), correo y todos los campos.',
+          text: 'Ingresa un RUC válido de 11 dígitos y espera a que se complete la razón social y la dirección.',
           icon: 'warning',
           allowOutsideClick: false,
           allowEscapeKey: false
@@ -286,7 +344,7 @@ if (checkFactura) {
       const res = await fetch('/catalogo/carrito/factura/set/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-        body: JSON.stringify(data)
+        body: JSON.stringify({ ruc: data.ruc })   // razón social y dirección las vuelve a consultar el servidor
       });
       const js = await res.json();
       if (!js.success) throw new Error(js.message || 'No se pudo guardar la factura');
@@ -296,7 +354,7 @@ if (checkFactura) {
       console.error(e);
       Swal.fire({
           title: 'Error',
-          text: 'No se pudo guardar los datos de facturación',
+          text: e.message || 'No se pudo guardar los datos de facturación',
           icon: 'error',
           allowOutsideClick: false,
           allowEscapeKey: false
@@ -316,8 +374,15 @@ const btnSaveCliente = document.getElementById('save-cliente');
 const btnCancelCliente = document.getElementById('cancel-cliente');
 const tipoDocEl = document.getElementById('tipo_doc');
 const numDocEl = document.getElementById('num_doc');
+const estadoDocEl = document.getElementById('estado-doc');
+const TEXTO_AYUDA_DOC = '8 dígitos para DNI, 12 para CE.';
 const checkFacturaNL = document.getElementById('check-factura-nl');
 const facturaNLSec = document.getElementById('factura-nl-fields');
+
+// Estado de la búsqueda del documento (modal de visitantes)
+let clienteExistente = false;     // el documento ya es de un cliente registrado: sus datos vienen del servidor y no se editan
+let ultimoDocConsultado = '';     // "TIPO:número" ya consultado, para no repetir la consulta al salir del campo
+let datosAutocompletados = false; // hay datos puestos por la búsqueda (cliente existente o Factiliza): se borran si cambia el documento
 
 if (checkFacturaNL && facturaNLSec) {
   checkFacturaNL.addEventListener('change', () => {
@@ -327,20 +392,15 @@ if (checkFacturaNL && facturaNLSec) {
       facturaNLSec.style.display = 'none';
       // limpiar campos de factura al desmarcar
       facturaNLSec.querySelectorAll('input').forEach(i => i.value = '');
+      limpiarEstadoRuc(facturaNLSec);
     }
     evaluateClienteForm();
   });
 
-  // Validar que solo escriba números
-  const ruc = facturaNLSec.querySelector(`[name="ruc"]`);
-  const tel = facturaNLSec.querySelector(`[name="telefono_factura"]`);
-  ruc.addEventListener('input', () => {
-    ruc.value = ruc.value.replace(/\D/g, ''); // solo números
-  });
-  tel.addEventListener('input', () => {
-    tel.value = tel.value.replace(/\D/g, ''); // solo números
-  });
-
+  // El RUC autocompleta razón social y dirección (Factiliza)
+  enlazarRuc(facturaNLSec.querySelector('[name="ruc"]'), facturaNLSec.querySelector('[name="razon_social"]'),
+             facturaNLSec.querySelector('[name="direccion_factura"]'), facturaNLSec.querySelector('.estado-ruc'),
+             evaluateClienteForm);
 }
 
   function validateDoc(tipo, nro) {
@@ -364,8 +424,6 @@ if (checkFacturaNL && facturaNLSec) {
       const f = {
         ruc: fd.ruc,
         razon_social: fd.razon_social,
-        telefono: fd.telefono_factura,
-        correo: fd.correo_factura,
         direccion: fd.direccion_factura
       };
       ok = ok && validateFacturaFields(f);
@@ -393,20 +451,92 @@ if (checkFacturaNL && facturaNLSec) {
     // Al cargar la página, establecer maxlength inicial
     actualizarMaxLength();
 
-    // Cuando cambie el tipo de documento
-    tipoDocEl.addEventListener('change', actualizarMaxLength);
+    const CAMPOS_DATOS = ['nombre','paterno','materno','correo','telefono','direccion','nacimiento','sexo'];
+    const CAMPOS_DNI = ['nombre','paterno','materno'];   // los que Factiliza completa y quedan bloqueados
 
-    // Validar que solo escriba números
+    function setEstadoDoc(mensaje, clase) {
+      if (!estadoDocEl) return;
+      estadoDocEl.textContent = mensaje;
+      estadoDocEl.className = 'form-text ' + (clase || '');
+    }
+
+    function bloquearNombres(bloquear) {
+      CAMPOS_DNI.forEach(name => {
+        const el = formCliente.querySelector(`[name="${name}"]`);
+        if (!el) return;
+        el.classList.toggle('input-readonly', bloquear);
+        if (bloquear) el.setAttribute('readonly', 'readonly'); else el.removeAttribute('readonly');
+      });
+    }
+
+    // Si ya había datos puestos por una búsqueda y el documento cambia, se borran y se desbloquea todo
+    function reiniciarDatosDocumento() {
+      ultimoDocConsultado = '';
+      clienteExistente = false;
+      if (datosAutocompletados) {
+        CAMPOS_DATOS.forEach(name => {
+          const el = formCliente.querySelector(`[name="${name}"]`);
+          if (el) el.value = '';
+        });
+        datosAutocompletados = false;
+      }
+      setReadonly(formCliente, false);
+      setEstadoDoc(TEXTO_AYUDA_DOC, '');
+      evaluateClienteForm();
+    }
+
+    // DNI nuevo (no es cliente): Factiliza completa nombre, apellidos y dirección; nombre y apellidos quedan bloqueados
+    async function autocompletarDni(dni) {
+      setEstadoDoc('Consultando DNI…', 'text-muted');
+      try {
+        const res = await fetch(`/catalogo/registro/consultar-dni/?dni=${encodeURIComponent(dni)}`);
+        const js = await res.json();
+        if (numDocEl.value.trim() !== dni) return;   // el usuario cambió el documento mientras tanto
+        if (js.success && js.nombres) {
+          const set = (name, val) => {
+            const el = formCliente.querySelector(`[name="${name}"]`);
+            if (el) el.value = val || '';
+          };
+          set('nombre', js.nombres);
+          set('paterno', js.apellido_paterno);
+          set('materno', js.apellido_materno);
+          if (js.direccion) set('direccion', js.direccion);
+          bloquearNombres(true);
+          datosAutocompletados = true;
+          setEstadoDoc('Datos encontrados. Completa los demás campos.', 'text-success');
+        } else {
+          setEstadoDoc(js.error || 'No encontramos ese DNI. Completa tus datos.', 'text-danger');
+        }
+      } catch (e) {
+        console.error(e);
+        setEstadoDoc('No pudimos consultar el DNI. Completa tus datos manualmente.', 'text-danger');
+      }
+    }
+
+    // Cuando cambie el tipo de documento
+    tipoDocEl.addEventListener('change', () => {
+      actualizarMaxLength();
+      reiniciarDatosDocumento();
+    });
+
+    // Validar que solo escriba números; al completar el documento se busca solo (sin esperar a salir del campo)
     numDocEl.addEventListener('input', () => {
       numDocEl.value = numDocEl.value.replace(/\D/g, ''); // solo números
+      numDocEl.classList.remove('is-invalid');
+      if (validateDoc(tipoDocEl.value, numDocEl.value.trim())) {
+        buscarDocumento();
+      } else if (ultimoDocConsultado) {
+        reiniciarDatosDocumento();   // editó un documento ya consultado: ya no corresponden los datos
+      }
     });
     const telEl = formCliente.querySelector(`[name="telefono"]`);
     telEl.addEventListener('input', () => {
       telEl.value = telEl.value.replace(/\D/g, ''); // solo números
     });
 
-    // Buscar cliente por documento al salir del campo
-    numDocEl.addEventListener('blur', async () => {
+    // Buscar el documento: primero entre los clientes registrados; si no está y es DNI, en Factiliza.
+    // Se ejecuta al completar el número y al salir del campo (no repite si el documento es el mismo).
+    async function buscarDocumento() {
       const tipo = tipoDocEl.value;
       const doc = numDocEl.value.trim();
 
@@ -421,13 +551,20 @@ if (checkFacturaNL && facturaNLSec) {
 
       if (!validateDoc(tipo, doc)) return; // si está vacío o inválido, salir
 
+      const clave = `${tipo}:${doc}`;
+      if (clave === ultimoDocConsultado) return;   // ya consultado
+      ultimoDocConsultado = clave;
+
       mostrarSpinner();
       //inicializamos valores
-      ['nombre','paterno','materno','correo','telefono','direccion','nacimiento','sexo'].forEach(name => {
+      CAMPOS_DATOS.forEach(name => {
         const el = formCliente.querySelector(`[name="${name}"]`);
         if (el) { el.value = ''; }
       });
       setReadonly(formCliente, false);
+      clienteExistente = false;
+      datosAutocompletados = false;
+      setEstadoDoc(TEXTO_AYUDA_DOC, '');
 
       try {
         const url = `/catalogo/carrito/cliente/buscar/?tipo=${encodeURIComponent(tipo)}&doc=${encodeURIComponent(doc)}`;
@@ -457,9 +594,13 @@ if (checkFacturaNL && facturaNLSec) {
             if (el) { el.classList.remove('input-readonly'); el.removeAttribute('readonly'); el.removeAttribute('disabled'); }
           });
           if (checkFacturaNL) { checkFacturaNL.classList.remove('input-readonly'); checkFacturaNL.removeAttribute('readonly'); checkFacturaNL.removeAttribute('disabled'); }
+          clienteExistente = true;
+          datosAutocompletados = true;
+          setEstadoDoc('Ya eres cliente: cargamos tus datos.', 'text-success');
         } else {
           // desbloquear para nuevo registro
           setReadonly(formCliente, false);
+          if (tipo === 'DNI') await autocompletarDni(doc);   // CE: se llena a mano
         }
       } catch (e) {
         console.error(e);
@@ -467,7 +608,8 @@ if (checkFacturaNL && facturaNLSec) {
         ocultarSpinner();
         evaluateClienteForm();
       }
-    });
+    }
+    numDocEl.addEventListener('blur', buscarDocumento);
   }
 
   if (btnCancelCliente && modalCliente) {
@@ -475,15 +617,20 @@ if (checkFacturaNL && facturaNLSec) {
       // limpiar y desbloquear todo
       formCliente.reset();
       setReadonly(formCliente, false);
-      if (checkFacturaNL) { checkFacturaNL.checked = false; facturaNLSec.style.display = 'none'; }
+      clienteExistente = false;
+      ultimoDocConsultado = '';
+      datosAutocompletados = false;
+      if (estadoDocEl) { estadoDocEl.textContent = TEXTO_AYUDA_DOC; estadoDocEl.className = 'form-text'; }
+      if (checkFacturaNL) { checkFacturaNL.checked = false; facturaNLSec.style.display = 'none'; limpiarEstadoRuc(facturaNLSec); }
     });
   }
 
   if (btnSaveCliente) {
     btnSaveCliente.addEventListener('click', async () => {
       const fd = Object.fromEntries(new FormData(formCliente).entries());
-      // Si el cliente existía (campos bloqueados) NO creamos; si no, creamos
-      const existed = formCliente.querySelector('input[name="nombre"]').hasAttribute('readonly');
+      // Si el cliente ya existía (lo encontró la búsqueda por documento) NO creamos; si no, creamos.
+      // No se deduce de si "nombre" está bloqueado: con el DNI de Factiliza también se bloquea el nombre.
+      const existed = clienteExistente;
 
       mostrarSpinner();
       try {
@@ -502,15 +649,13 @@ if (checkFacturaNL && facturaNLSec) {
           const factura = {
             ruc: fd.ruc,
             razon_social: fd.razon_social,
-            telefono: fd.telefono_factura,
-            correo: fd.correo_factura,
             direccion: fd.direccion_factura
           };
           if (!validateFacturaFields(factura)) throw new Error('Datos de factura inválidos');
           const fRes = await fetch('/catalogo/carrito/factura/set/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-            body: JSON.stringify(factura)
+            body: JSON.stringify({ ruc: factura.ruc })   // razón social y dirección las vuelve a consultar el servidor
           });
           const fj = await fRes.json();
           if (!fj.success) throw new Error(fj.message || 'No se pudo guardar la factura');

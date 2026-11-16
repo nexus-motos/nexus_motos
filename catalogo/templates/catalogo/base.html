@@ -26,7 +26,7 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
         <link rel="stylesheet" href="{% static 'assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.css' %}" />
         <link rel="stylesheet" href="{% static 'assets/vendor/libs/apex-charts/apex-charts.css' %}" />
         <!-- Page CSS -->
-        <link rel="stylesheet" href="{% static 'catalogo/css/base.css' %}"  rel="stylesheet">
+        <link rel="stylesheet" href="{% static 'catalogo/css/base.css' %}?v=4"  rel="stylesheet">
         {% block extra_css %}
         {% endblock extra_css %}
         <!-- Helpers -->
@@ -44,15 +44,20 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
-                    <ul class="navbar-nav mx-auto d-flex justify-content-center gap-2">
-                        <li class="nav-item"><a class="nav-link" href="{% url 'inicio' %}">Inicio</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{% url 'catalogo_motos' %}">Motos</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{% url 'catalogo_accesorios' %}">Accesorios</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#">Servicio técnico</a></li>
-                        <li class="nav-item"><a class="nav-link" href="#">Contáctanos</a></li>
+                <div class="collapse navbar-collapse justify-content-between align-items-center" id="navbarNav">
+                    <ul class="navbar-nav d-flex gap-1 ms-lg-4">
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}" href="{% url 'inicio' %}">Inicio</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'catalogo_motos' or request.resolver_match.url_name == 'detalle_moto' %}active{% endif %}" href="{% url 'catalogo_motos' %}">Motos</a></li>
+                        <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'catalogo_accesorios' or request.resolver_match.url_name == 'detalle_accesorio' %}active{% endif %}" href="{% url 'catalogo_accesorios' %}">Accesorios</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'inicio' %}#contacto">Contacto</a></li>
                     </ul>
-                    <ul class="navbar-nav">
+                    <!-- Buscador de productos -->
+                    <form class="buscador ms-lg-auto me-lg-4 my-2 my-lg-0" id="buscador" role="search" autocomplete="off" data-url="{% url 'buscar_productos' %}">
+                        <i class="bx bx-search"></i>
+                        <input type="search" id="buscador-input" placeholder="Buscar motos o accesorios" aria-label="Buscar productos">
+                        <div class="buscador-resultados" id="buscador-resultados" hidden></div>
+                    </form>
+                    <ul class="navbar-nav align-items-lg-center">
                         <li class="nav-item me-3 d-flex align-items-center position-relative">
                             <a href="{% url 'vista_carrito' %}" class="nav-link" href="#"><i class="bx bx-cart fs-4"></i>
                                 <span class="badge bg-danger rounded-circle position-absolute top-10 start-95 translate-middle" id="contador-carrito">
@@ -109,24 +114,29 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
             {% endblock content %}
 
             <div class="row cont-footer">
-                <div class="row text-center text-md-center">
-                <div class="col-md-4 mb-4">
+                <div class="row text-center align-items-center">
+                <div class="col-md-4 mb-4 mb-md-0">
                     <h6 class="fw-bold">SOBRE NOSOTROS</h6>
-                    <p>En Nexus Motos nos especializamos en la venta de motos y accesorios, ofreciendo productos de buena calidad. Tu pasión sobre ruedas, nuestra misión.</p>
-                    <p>RUC 20607436488</p>
+                    <p class="mb-1">En Nexus Motos nos especializamos en la venta de motos y accesorios, ofreciendo productos de buena calidad. Tu pasión sobre ruedas, nuestra misión.</p>
+                    <p class="mb-0">RUC 20607436488</p>
                 </div>
-                <div class="col-md-4 mb-4">
-                    <h6 class="fw-bold">SIGUENOS EN REDES</h6>
-                    <div class="d-flex justify-content-center gap-2">
+                <div class="col-md-4 mb-4 mb-md-0">
+                    <h6 class="fw-bold">MARCAS</h6>
+                    <div class="footer-marcas">
+                        <img src="{% static 'catalogo/img/nexus_logo.webp' %}" alt="Nexus">
+                        <img src="{% static 'catalogo/img/wanxin_logo.png' %}" alt="Wanxin">
+                        <img src="{% static 'catalogo/img/zongshen_logo.png' %}" alt="Zongshen">
+                        <img src="{% static 'catalogo/img/ronco_logo.webp' %}" alt="Ronco">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <h6 class="fw-bold">SÍGUENOS EN REDES</h6>
+                    <div class="d-flex justify-content-center gap-3">
                         <i class="bx bxl-facebook fs-4"></i>
                         <i class="bx bxl-instagram fs-4"></i>
                         <i class="bx bxl-twitter fs-4"></i>
                         <i class="bx bxl-youtube fs-4"></i>
                     </div>
-                </div>
-                <div class="col-md-4 mb-4">
-                    <h6 class="fw-bold">CONTÁCTANOS</h6>
-                    <p><a href="mailto:contacto@nexusmotos.store">contacto@nexusmotos.store</a><br>976970400</p>
                 </div>
                 </div>
             </div>
@@ -170,6 +180,7 @@ data-assets-path="{% static 'assets/' %}" data-template="vertical-menu-template-
 
         <!-- Page JS -->
 
+        <script src="{% static 'catalogo/js/buscador.js' %}?v=2"></script>
         {% block extra_js %}
         {% endblock extra_js %}
                 

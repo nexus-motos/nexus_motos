@@ -4,6 +4,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/lista_salidas_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
 {% endblock %}
 
 {% block content %}
@@ -26,9 +28,11 @@
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
+                            {% if perm.almacen_editar %}
                             <a href="{% url 'agregar_salida' %}" class="btn btn-primary btn-flat">
                                 <i class="bx bx-plus-circle"></i> Agregar
                             </a>
+                            {% endif %}
                         </div>
                     </div>    
                 </div>
@@ -37,34 +41,34 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <div class="table-responsive text-nowrap">
-                            <table id="salidas-table" class="table table-bordered text-center w-100">
-                                <thead class="table-primary">
+                        <div class="table-responsive">
+                            <table id="salidas-table" class="table tabla-mov w-100">
+                                <thead>
                                     <tr role="row">
-                                        <th class="text-center">Tipo Documento</th>
-                                        <th class="text-center">N° Documento</th>
-                                        <th class="text-center">Motivo</th>
-                                        <th class="text-center">Subtotal</th>
-                                        <th class="text-center">IGV</th>
-                                        <th class="text-center">Total</th>
-                                        <th class="text-center">Usuario</th>
-                                        <th class="text-center">Fecha</th>
-                                        <th class="text-center">Acciones</th>
+                                        <th>Tipo Documento</th>
+                                        <th>N° Documento</th>
+                                        <th>Motivo</th>
+                                        <th>Subtotal</th>
+                                        <th>IGV</th>
+                                        <th>Total</th>
+                                        <th>Usuario</th>
+                                        <th>Fecha</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="table-border-bottom-0">
+                                <tbody>
                                     {% for salida in salidas %}
                                     <tr>
-                                        <td>{{ salida.tipo_doc_almacen.tipo_doc_almacen_descripcion }}</td>
-                                        <td>{{ salida.salida_num_doc }}</td>
-                                        <td>{{ salida.salida_motivo }}</td>
-                                        <td>{{ salida.salida_subtotal }}</td>
-                                        <td>{{ salida.salida_igv }}</td>
-                                        <td>{{ salida.salida_costo_total }}</td>
-                                        <td>{{ salida.usuario.usuario_nombre }} {{ salida.usuario.usuario_paterno }} {{ salida.usuario.usuario_materno }}</td>
-                                        <td data-order="{{ salida.salida_fecha|date:'Y-m-d H:i:s' }}">{{ salida.salida_fecha|date:"d/m/Y H:i:s" }}</td>
+                                        <td><span class="mov-prod-tipo">{{ salida.tipo_doc_almacen.tipo_doc_almacen_descripcion }}</span><span class="mov-sub">Tipo documento</span></td>
+                                        <td><span class="mov-numdoc">{{ salida.salida_num_doc }}</span><span class="mov-sub">N° documento</span></td>
+                                        <td><span class="mov-prod-tipo">{{ salida.salida_motivo|default_if_none:"-" }}</span><span class="mov-sub">Motivo</span></td>
+                                        <td><span class="mov-numdoc">{{ salida.salida_subtotal|default_if_none:"-" }}</span><span class="mov-sub">Subtotal</span></td>
+                                        <td><span class="mov-numdoc">{{ salida.salida_igv|default_if_none:"-" }}</span><span class="mov-sub">IGV</span></td>
+                                        <td><span class="mov-precio vigente">{{ salida.salida_costo_total|default_if_none:"-" }}</span><span class="mov-sub">Total</span></td>
+                                        <td><span class="mov-prod-tipo">{{ salida.usuario.usuario_nombre }} {{ salida.usuario.usuario_paterno }} {{ salida.usuario.usuario_materno }}</span><span class="mov-sub">Usuario</span></td>
+                                        <td data-order="{{ salida.salida_fecha|date:'Y-m-d H:i:s' }}"><span class="mov-fecha">{{ salida.salida_fecha|date:"d/m/Y H:i:s" }}</span><span class="mov-sub">Fecha</span></td>
                                         <td>
-                                            <a href="#" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
+                                            <a href="{% url 'detalle_salida' salida.salida_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
                                         </td>
                                     </tr>
                                     {% endfor %}

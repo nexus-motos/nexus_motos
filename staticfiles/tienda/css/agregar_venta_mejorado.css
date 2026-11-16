@@ -1,0 +1,393 @@
+/* Estilo de "Registrar nueva venta". Se carga después de agregar_venta_estilos.css.
+   Mismo lenguaje visual que "Detalle salida" y "Registrar nueva compra". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta principal ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Campos del formulario ---------- */
+#formularioVenta .form-group label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#formularioVenta .form-control,
+#formularioVenta .form-select,
+#formularioVenta .input-group-text {
+  border-radius: 10px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+#formularioVenta .form-control:focus,
+#formularioVenta .form-select:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#formularioVenta .input-group > .form-control,
+#formularioVenta .input-group > .form-select {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#formularioVenta .input-group > .input-group-text + .form-control {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+#formularioVenta .input-group > .input-group-text {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#formularioVenta .input-group > .btn {
+  border-radius: 0 10px 10px 0;
+}
+
+/* Cliente / comprobante / N° documento / IGV como un panel suave */
+#formularioVenta > .row.g-3:nth-of-type(1),
+#formularioVenta > .row.g-3:nth-of-type(2) {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.5rem 0.25rem 0;
+  background: var(--pr-suave);
+}
+
+#formularioVenta > .row.g-3:nth-of-type(1) {
+  border-radius: 14px 14px 0 0;
+}
+
+#formularioVenta > .row.g-3:nth-of-type(2) {
+  margin-bottom: 1.25rem;
+  border-radius: 0 0 14px 14px;
+}
+
+/* Método de pago y montos: otro panel suave */
+#formularioVenta > .row.g-3:nth-of-type(5),
+#formularioVenta > #comprobante_transferencia_seccion {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.5rem 0.25rem 0;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+#formularioVenta > #comprobante_transferencia_seccion {
+  margin-top: 0.75rem;
+}
+
+/* ---------- Agregar productos / título de la tabla ---------- */
+#formularioVenta .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+#formularioVenta h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#formularioVenta h4::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* ---------- Tabla "Productos seleccionados" ---------- */
+#tablaArticulos {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+#tablaArticulos.table-bordered > :not(caption) > * > * {
+  border-width: 0 0 1px 0;
+  border-color: var(--pr-borde);
+}
+
+#tablaArticulos > thead > tr > th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  background: var(--pr-suave-2);
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--pr-borde);
+}
+
+#tablaArticulos > tbody > tr > td {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  vertical-align: middle;
+  text-align: center;
+}
+
+#tablaArticulos > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+#tablaArticulos > tbody > tr:hover > td:not(.sinDscto) {
+  background: var(--pr-suave);
+}
+
+/* Columna "Tipo": miniatura + nombre del tipo, alineados a la izquierda */
+#tablaArticulos td.celda-tipo {
+  text-align: left;
+}
+
+#tablaArticulos .foto-mini {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--pr-borde);
+  background: #fff;
+}
+
+#tablaArticulos td input.form-control {
+  border-radius: 8px;
+  text-align: center;
+}
+
+#tablaArticulos td input.form-control:not(.is-invalid) {
+  border-color: var(--pr-borde);
+}
+
+/* Botón quitar: redondo y discreto hasta que se pasa el mouse */
+#tablaArticulos td:last-child .btn-danger {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fdecec;
+  border-color: #fdecec;
+  color: #d92d20;
+  box-shadow: none;
+}
+
+#tablaArticulos td:last-child .btn-danger:hover {
+  background: #d92d20;
+  border-color: #d92d20;
+  color: #fff;
+}
+
+/* ---------- Totales ---------- */
+#formularioVenta .mt-3.text-end {
+  padding: 0.5rem 0.25rem 0;
+}
+
+#formularioVenta .mt-3.text-end p {
+  margin-bottom: 0.25rem;
+  color: var(--pr-texto-tenue);
+}
+
+#formularioVenta .mt-3.text-end p strong {
+  color: #1f2a44;
+}
+
+#formularioVenta .mt-3.text-end #venta_total_span {
+  font-size: 1.2rem;
+}
+
+#formularioVenta .mt-3.text-end p:nth-of-type(3) {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--pr-borde);
+}
+
+/* ---------- Guardar ---------- */
+#formularioVenta .mt-4.text-end .btn-primary {
+  padding: 0.6rem 1.6rem;
+  font-size: 1rem;
+}
+
+/* ---------- Modal "Seleccionar productos" ---------- */
+#modalProductos .modal-content {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(31, 45, 80, 0.18);
+  /* Sin overflow:hidden: el tema dibuja el botón X fuera de la esquina y se recortaría */
+}
+
+#modalProductos .modal-header {
+  padding: 1rem 1.5rem;
+  background: var(--pr-suave);
+  border-bottom: 1px solid var(--pr-borde);
+  border-radius: 16px 16px 0 0;
+}
+
+#modalProductos .modal-title {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #1f2a44;
+}
+
+#modalProductos .modal-body {
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+/* Buscador e información de DataTables */
+#modalProductos .dataTables_filter label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#modalProductos .dataTables_filter input {
+  margin-left: 0.5rem;
+  min-width: 240px;
+  border: 1px solid var(--pr-borde);
+  border-radius: 10px;
+  background-color: #fbfcfe;
+  padding: 0.4rem 0.75rem;
+  text-transform: none;
+  letter-spacing: normal;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#modalProductos .dataTables_filter input:focus {
+  outline: 0;
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#modalProductos .dataTables_info {
+  font-size: 0.78rem;
+  color: var(--pr-texto-tenue);
+}
+
+/* Tabla: cabecera suave y filas con aire */
+#modalProductos table.dataTable thead th {
+  padding: 0.85rem 0.75rem;
+  background: var(--pr-suave-2);
+  border-bottom: 0;
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#modalProductos table.dataTable thead th:first-child { border-top-left-radius: 10px; }
+#modalProductos table.dataTable thead th:last-child { border-top-right-radius: 10px; }
+
+#modalProductos table.dataTable tbody td {
+  padding: 0.6rem 0.75rem;
+  vertical-align: middle;
+  text-align: center;
+  border-bottom: 1px solid var(--pr-borde);
+  color: #3f4a63;
+}
+
+#modalProductos table.dataTable tbody tr:hover > td {
+  background: var(--pr-suave);
+}
+
+/* contain: la imagen se ve completa (las motos, más anchas que altas, ya no se recortan) */
+#modalProductos .img-producto {
+  width: 76px;
+  height: 56px;
+  object-fit: contain;
+  padding: 2px;
+  border: 1px solid var(--pr-borde);
+  border-radius: 10px;
+  background: #fff;
+}
+
+#modalProductos .cod-producto {
+  font-weight: 600;
+  color: var(--bs-primary, #0d6efd);
+}
+
+/* Stock como píldora: verde con unidades, rojo sin stock (la fila se atenúa) */
+#modalProductos .stock-chip {
+  display: inline-block;
+  min-width: 2.2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #e6f6ec;
+  color: #1c7a43;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+#modalProductos tr.sin-stock .stock-chip {
+  background: #fdeaea;
+  color: #b42318;
+}
+
+#modalProductos tr.sin-stock > td:not(:last-child) {
+  opacity: 0.6;
+}
+
+/* Selector de variante */
+#modalProductos .sel-variante {
+  min-width: 190px;
+  border-radius: 8px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+}
+
+/* Botón + redondo */
+#modalProductos table.dataTable .btn-success,
+#modalProductos table.dataTable .btn-danger {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+#modalProductos table.dataTable .btn:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 {
+    border-radius: 12px;
+  }
+}

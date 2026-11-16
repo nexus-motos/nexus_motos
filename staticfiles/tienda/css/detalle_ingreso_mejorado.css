@@ -1,0 +1,297 @@
+/* Estilo de "Detalle compra". Se carga después de detalle_ingreso_estilos.css.
+   Mismo lenguaje visual y misma distribución de tabla que "Registrar nueva compra". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+  --pr-amarillo: #fff9db;
+  --pr-amarillo-borde: #f1d77a;
+}
+
+/* ---------- Tarjeta y título ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Datos de la compra: panel suave en 3 columnas ---------- */
+.card-body > .row:nth-of-type(1),
+.card-body > .row:nth-of-type(2) {
+  margin-left: 0;
+  margin-right: 0;
+  background: var(--pr-suave);
+}
+
+.card-body > .row:nth-of-type(1) {
+  padding-top: 0.9rem;
+  border-radius: 14px 14px 0 0;
+}
+
+.card-body > .row:nth-of-type(2) {
+  padding-bottom: 0.5rem;
+  border-radius: 0 0 14px 14px;
+}
+
+.card-body > .row:nth-of-type(-n+2) > [class*="col-"] {
+  padding: 0.4rem 1rem;
+  font-weight: 500;
+  color: #1f2a44;
+}
+
+/* Etiqueta pequeña arriba y valor debajo */
+.card-body > .row:nth-of-type(-n+2) > [class*="col-"] > strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+.card-body hr {
+  margin: 1.5rem 0 1rem;
+  border-color: var(--pr-borde);
+  opacity: 1;
+}
+
+/* ---------- Título "Productos" ---------- */
+.card-body h5 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+}
+
+.card-body h5::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* ---------- Tabla de productos ---------- */
+.tblArticulos {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.tblArticulos.table-bordered > :not(caption) > * > * {
+  border-width: 0 0 1px 0;
+  border-color: var(--pr-borde);
+}
+
+.tblArticulos > thead > tr > th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  background: var(--pr-suave-2);
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.tblArticulos > tbody > tr.fila-producto > td {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.tblArticulos > tbody > tr.fila-producto:hover > td:not(.col-espacio):not(.celda-gastos) {
+  background: var(--pr-suave);
+}
+
+.tblArticulos td.celda-tipo {
+  text-align: left;
+}
+
+.tblArticulos .foto-mini {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--pr-borde);
+  background: #fff;
+}
+
+/* Columna vacía entre "Total" y "Series / variantes": separa sin partir la tabla */
+.tblArticulos .col-espacio {
+  width: 14px;
+  min-width: 14px;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+  border: 0;
+  background: #fff !important;
+}
+
+/* Cantidad, precios y gastos: todas con el mismo ancho */
+.tblArticulos .col-num {
+  width: 170px;
+  min-width: 170px;
+  max-width: 170px;
+}
+
+.tblArticulos .celda-series {
+  width: 230px;
+  min-width: 230px;
+}
+
+/* Cantidad por color/talla (accesorios con variantes) */
+.tblArticulos .tabla-variantes {
+  width: auto;
+  margin: 0 auto;
+}
+
+.tblArticulos .tabla-variantes td:last-child {
+  padding-left: 0.6rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #1f2a44;
+}
+
+.tblArticulos .tabla-variantes td {
+  padding: 0.1rem 0.25rem;
+  font-size: 0.8rem;
+  background: transparent;
+  border: 0;
+}
+
+.tblArticulos .tabla-variantes td:first-child {
+  text-align: left;
+}
+
+/* Series de las motos: chasis / motor / color, una unidad por bloque */
+.tblArticulos .unidad-serie {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.35rem 0;
+}
+
+.tblArticulos .unidad-serie:not(:last-child) {
+  border-bottom: 1px dashed var(--pr-borde);
+}
+
+.tblArticulos .badge-serie {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--pr-borde);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #1f2a44;
+}
+
+/* Gastos: columnas amarillas y franja desplegable */
+.tblArticulos .celda-gastos {
+  background-color: var(--pr-amarillo);
+}
+
+.tblArticulos .btn-ver-gastos {
+  border-radius: 999px;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.6rem;
+  border-color: var(--pr-amarillo-borde);
+  background: #fff;
+  color: #8a6d00;
+}
+
+.tblArticulos .btn-ver-gastos:hover {
+  background: var(--pr-amarillo-borde);
+  color: #3d2f00;
+}
+
+.tblArticulos > tbody > tr.fila-gastos > td {
+  background: var(--pr-amarillo);
+  border-left: 4px solid var(--pr-amarillo-borde);
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+.tblArticulos .tabla-gastos {
+  max-width: 640px;
+  background: transparent;
+}
+
+.tblArticulos .tabla-gastos th,
+.tblArticulos .tabla-gastos td {
+  background: transparent;
+  border: 0;
+}
+
+.tblArticulos .tabla-gastos th {
+  font-size: 0.68rem;
+  letter-spacing: 0.6px;
+  color: #7a6a2a;
+  text-transform: uppercase;
+}
+
+.tblArticulos .tabla-gastos td {
+  font-size: 0.82rem;
+}
+
+/* ---------- Pie: totales y resumen de costo real ---------- */
+.tblArticulos > tfoot > tr > td {
+  padding-top: 1.25rem;
+  border: 0;
+  background: transparent;
+  text-transform: none;
+}
+
+.tblArticulos > tfoot p {
+  margin-bottom: 0.25rem;
+  color: var(--pr-texto-tenue);
+}
+
+.tblArticulos > tfoot p strong {
+  color: #1f2a44;
+}
+
+.tblArticulos > tfoot p:last-of-type {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--pr-borde);
+  font-size: 1.1rem;
+}
+
+.tblArticulos > tfoot .resumen-costo {
+  background: var(--pr-suave);
+  border-left: 4px solid var(--bs-primary, #0d6efd);
+  border-radius: 10px;
+}
+
+.tblArticulos > tfoot .resumen-costo p:last-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: inherit;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 { border-radius: 12px; }
+  .card-body > .row:nth-of-type(1),
+  .card-body > .row:nth-of-type(2) { border-radius: 0; }
+}

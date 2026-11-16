@@ -4,6 +4,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/lista_proveedores_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
 {% endblock %}
 
 {% block content %}
@@ -25,31 +27,54 @@
               </div>
             </div>
             <div class="card-body">
+                <ul class="nav nav-tabs mb-3" id="proveedores-tabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-filtro="activo">Activo</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="inactivo">Inactivo</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" data-filtro="todos">Todos</button></li>
+                </ul>
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <div class="table-responsive text-nowrap">
-                            <table id="proveedores-table" class="table table-bordered text-center w-100">
-                                <thead class="table-primary">
+                        <div class="table-responsive">
+                            <table id="proveedores-table" class="table tabla-mov w-100">
+                                <thead>
                                     <tr role="row">
-                                        <th class="text-center">Nombre</th>
-                                        <th class="text-center">Ruc</th>
-                                        <th class="text-center">Teléfono</th>
-                                        <th class="text-center">Dirección</th>
-                                        <th class="text-center">Email</th>
-                                        <th class="text-center">Acciones</th>
+                                        <th>Razon Social</th>
+                                        <th>Ruc</th>
+                                        <th>Teléfono</th>
+                                        <th>Ubicación</th>
+                                        <th>Tipo de suministro</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="table-border-bottom-0">
+                                <tbody>
                                     {% for proveedor in proveedores %}
-                                    <tr>
-                                        <td>{{ proveedor.proveedor_nombre }}</td>
-                                        <td>{{ proveedor.proveedor_ruc }}</td>
-                                        <td>{{ proveedor.proveedor_telefono }}</td>
-                                        <td>{{ proveedor.proveedor_direccion }}</td>
-                                        <td>{{ proveedor.proveedor_email }}</td>
+                                    <tr data-estado="{% if proveedor.proveedor_estado %}1{% else %}0{% endif %}">
+                                        <td><span class="mov-prod-tipo">{{ proveedor.proveedor_nombre }}</span><span class="mov-sub">Razón social</span></td>
+                                        <td><span class="mov-numdoc">{{ proveedor.proveedor_ruc }}</span><span class="mov-sub">RUC</span></td>
+                                        <td><span class="mov-numdoc">{{ proveedor.proveedor_telefono }}</span><span class="mov-sub">Teléfono</span></td>
+                                        <td><span class="mov-prod-tipo">{{ proveedor.ubicacion|default:"-" }}</span><span class="mov-sub">Ubicación</span></td>
+                                        <td><span class="mov-prod-tipo">{{ proveedor.proveedor_suministro|default:"-" }}</span><span class="mov-sub">Tipo de suministro</span></td>
+                                        <td>
+                                            <label class="switch">
+                                                <input type="checkbox"
+                                                    class="toggle-estado"
+                                                    data-proveedor-id="{{ proveedor.proveedor_id }}"
+                                                    data-proveedor-nombre="{{ proveedor.proveedor_nombre }}"
+                                                    data-proveedor-estado="{{ proveedor.proveedor_estado }}"
+                                                    {% if proveedor.proveedor_estado %}checked{% endif %}>
+                                                <span class="slider">
+                                                    <span class="text-on">ON</span>
+                                                    <span class="text-off">OFF</span>
+                                                </span>
+                                            </label>
+                                            <span class="mov-sub">Estado</span>
+                                        </td>
                                         <td>
                                             <a href="{% url 'detalle_proveedor' proveedor.proveedor_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
+                                            {% if proveedor.proveedor_estado %}
                                             <a href="{% url 'editar_proveedor' proveedor.proveedor_id %}" class="btn btn-sm btn-icon btn-outline-success" title="Editar"><i class="bx bx-pencil"></i></a>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -69,6 +94,6 @@
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/js/dataTables.bootstrap5.min.js' %}"></script>
 <script src="{% static 'assets/vendor/libs/DataTables/Buttons-2.4.2/js/dataTables.buttons.min.js' %}"></script>
-<!-- <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="{% static 'tienda/js/lista_proveedores.js' %}"></script>
 {% endblock %}

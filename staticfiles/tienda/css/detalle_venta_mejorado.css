@@ -1,0 +1,180 @@
+/* Estilo de "Detalle venta". Se carga después de detalle_venta_estilos.css.
+   Mismo lenguaje visual que "Detalle salida". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta y título ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Datos de la venta: panel suave en 3 columnas ---------- */
+.card-body > .row:nth-of-type(-n+3) {
+  margin-left: 0;
+  margin-right: 0;
+  background: var(--pr-suave);
+}
+
+.card-body > .row:nth-of-type(1) {
+  padding-top: 0.9rem;
+  border-radius: 14px 14px 0 0;
+}
+
+.card-body > .row:nth-of-type(3) {
+  padding-bottom: 0.5rem;
+  border-radius: 0 0 14px 14px;
+}
+
+.card-body > .row:nth-of-type(-n+3) > [class*="col-"] {
+  padding: 0.4rem 1rem;
+  font-weight: 500;
+  color: #1f2a44;
+}
+
+/* Etiqueta pequeña arriba y valor debajo */
+.card-body > .row:nth-of-type(-n+3) > [class*="col-"] > strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+.card-body hr {
+  margin: 1.5rem 0 1rem;
+  border-color: var(--pr-borde);
+  opacity: 1;
+}
+
+/* ---------- Títulos de sección (Productos, Financiamiento) ---------- */
+.card-body h5 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+}
+
+.card-body h5::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* ---------- Tablas (productos y cuotas) ---------- */
+.card-body .table-bordered {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.card-body .table-bordered > :not(caption) > * > * {
+  border-width: 0 0 1px 0;
+  border-color: var(--pr-borde);
+}
+
+.card-body .table-bordered > thead > tr > th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  background: var(--pr-suave-2);
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.card-body .table-bordered > tbody > tr > td {
+  vertical-align: middle;
+  padding-top: 0.8rem;
+  padding-bottom: 0.8rem;
+}
+
+.tblArticulos > tbody > tr > td:not(:first-child) {
+  text-align: center;
+}
+
+.card-body .table-bordered > tbody > tr:hover > td {
+  background: var(--pr-suave);
+}
+
+.card-body .table-bordered > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+.tblArticulos img.foto {
+  border-radius: 10px;
+  border: 1px solid var(--pr-borde);
+  background: #fff;
+}
+
+/* ---------- Totales ---------- */
+.card-body .mt-3.text-end {
+  padding: 0.75rem 1rem;
+}
+
+.card-body .mt-3.text-end p {
+  margin-bottom: 0.3rem;
+  color: var(--pr-texto-tenue);
+}
+
+.card-body .mt-3.text-end p strong {
+  color: #1f2a44;
+}
+
+.card-body .mt-3.text-end p:last-child {
+  margin-top: 0.4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--pr-borde);
+  font-size: 1.15rem;
+}
+
+/* ---------- Forma de pago ---------- */
+.card-body .row.pagos {
+  margin: 0.5rem 0 0;
+  padding: 0.9rem 0.5rem 0.4rem;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+.card-body .row.pagos p {
+  margin-bottom: 0.5rem;
+  color: #1f2a44;
+  font-weight: 500;
+}
+
+.card-body .row.pagos p > strong {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 { border-radius: 12px; }
+  .card-body > .row:nth-of-type(1),
+  .card-body > .row:nth-of-type(3) { border-radius: 0; }
+}

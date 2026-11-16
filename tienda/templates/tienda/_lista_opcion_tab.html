@@ -1,0 +1,74 @@
+{# Pestaña de una lista configurable (tbl_opcion) en Variables. `l` = entrada de _listas_para_variables(). JS: variables_listas.js #}
+<div class="tab-pane fade" id="tab-{{ l.pestana }}" role="tabpanel">
+    <p class="text-muted mb-3">{{ l.ayuda }} Una opción no se renombra: si ya no se usa, se desactiva (los productos que la tienen la conservan).</p>
+    <form class="form-opcion row g-2 align-items-end mb-4" data-lista="{{ l.lista }}" autocomplete="off">
+        {% if l.con_padre %}
+        <div class="col-sm-6 col-md-4 col-lg-3">
+            <label class="form-label fw-semibold" for="padre-{{ l.pestana }}">Tipo</label>
+            <select id="padre-{{ l.pestana }}" name="padre" class="form-select" required>
+                <option value="">Seleccionar...</option>
+                {% for tipo in tipos_marca %}<option value="{{ tipo.opcion_id }}">{{ tipo.opcion_nombre }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-sm-8 col-md-5 col-lg-4">
+            <label class="form-label fw-semibold" for="nombre-{{ l.pestana }}">Nueva {{ l.singular }}</label>
+            <input type="text" id="nombre-{{ l.pestana }}" name="nombre" class="form-control campo-mayusculas" maxlength="45" placeholder="{{ l.ejemplo }}" required>
+            <div class="error-opcion text-danger small mt-1"></div>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary"><i class="bx bx-plus-circle"></i> Agregar</button>
+        </div>
+    </form>
+
+    <div class="table-responsive text-nowrap">
+        <table class="table table-bordered text-center w-100 tabla-lista">
+            <thead class="table-primary">
+                <tr role="row">
+                    {% if l.con_padre %}<th>Tipo</th>{% endif %}
+                    <th>{{ l.singular|capfirst }}</th>
+                    <th>Productos que la usan</th>
+                    {% if l.ordenable %}<th>Orden</th>{% endif %}
+                    <th>Estado</th>
+                </tr>
+            </thead>
+            <tbody class="table-border-bottom-0">
+                {% for o in l.opciones %}
+                <tr>
+                    {% if l.con_padre %}<td>{{ o.opcion_padre.opcion_nombre }}</td>{% endif %}
+                    <td>{{ o.opcion_nombre }}</td>
+                    <td>{{ o.productos }}</td>
+                    {% if l.ordenable %}
+                    <td>
+                        <button type="button" class="btn btn-sm btn-icon btn-outline-primary mover-opcion" data-id="{{ o.opcion_id }}" data-direccion="subir" title="Subir" {% if forloop.first %}disabled{% endif %}><i class="bx bx-up-arrow-alt"></i></button>
+                        <button type="button" class="btn btn-sm btn-icon btn-outline-primary mover-opcion" data-id="{{ o.opcion_id }}" data-direccion="bajar" title="Bajar" {% if forloop.last %}disabled{% endif %}><i class="bx bx-down-arrow-alt"></i></button>
+                    </td>
+                    {% endif %}
+                    <td>
+                        {% if o.de_sistema %}
+                        <span class="badge bg-label-secondary">Del sistema</span>
+                        {% else %}
+                        <label class="switch">
+                            <input type="checkbox"
+                                class="toggle-estado"
+                                data-id="{{ o.opcion_id }}"
+                                data-nombre="{{ o.opcion_nombre }}"
+                                data-lista="{{ l.lista }}"
+                                data-estado="{{ o.opcion_estado }}"
+                                data-productos="{{ o.productos }}"
+                                {% if o.opcion_estado %}checked{% endif %}>
+                            <span class="slider">
+                                <span class="text-on">ON</span>
+                                <span class="text-off">OFF</span>
+                            </span>
+                        </label>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-muted">Aún no hay opciones en esta lista.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

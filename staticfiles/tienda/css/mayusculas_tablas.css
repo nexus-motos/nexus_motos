@@ -1,0 +1,12 @@
+/* Datos de las tablas en MAYÚSCULAS (solo presentación: no cambia lo guardado en la BD).
+   Excepción: las celdas con la clase .no-mayus (correos electrónicos) se muestran tal cual.
+   Los <input>, <select>, <textarea> y <button> no se afectan: el navegador les aplica text-transform: none. */
+.table td,
+table.dataTable td {
+  text-transform: uppercase;
+}
+
+.table td.no-mayus,
+table.dataTable td.no-mayus {
+  text-transform: none;
+}

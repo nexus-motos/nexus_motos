@@ -1,0 +1,19 @@
+{% load static %}
+{# Imagen principal del producto + tira de miniaturas si tiene fotos de galería (tbl_producto_imagen). `producto`, `galeria`. JS: galeria_producto.js #}
+<div class="galeria-producto" id="galeriaProducto">
+    <div class="galeria-principal">
+        <img id="galeriaPrincipal" src="{{ producto.url_imagen }}" alt="{{ producto.prod_nombre }}" class="img-fluid">
+    </div>
+    {% if galeria %}
+    <div class="galeria-miniaturas">
+        <button type="button" class="galeria-mini active" data-src="{{ producto.url_imagen }}" aria-label="Foto principal">
+            <img src="{{ producto.url_miniatura }}" alt="">
+        </button>
+        {% for foto in galeria %}
+        <button type="button" class="galeria-mini" data-src="{% url 'imagen_producto_foto' foto.prod_img_id %}?v={{ foto.prod_img_hash }}" aria-label="Foto {{ forloop.counter|add:1 }}">
+            <img src="{% url 'imagen_producto_foto' foto.prod_img_id %}?m=1&v={{ foto.prod_img_hash }}" alt="" loading="lazy">
+        </button>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>

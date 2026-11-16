@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const id = this.dataset.ventaId;
             
             Swal.fire({
-                title: '¿Confirmar entrega de artículo(s)?',
+                title: '¿Confirmar entrega de producto(s)?',
                 text: '¿Desea confirmar la entrega?',
                 icon: 'question',
                 showCancelButton: true,

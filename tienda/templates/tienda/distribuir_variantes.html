@@ -1,0 +1,93 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 col-lg-12 col-xl-12">
+        <div class="card mb-4">
+            <div class="card-header">
+              <div class="card-title header-elements">
+                <h4 class="m-0 me-2 text-primary">Distribuir stock por variante</h4>
+                <h4 class="m-0 me-2">{{ producto.prod_codigo_interno }} · {{ producto.prod_nombre }}</h4>
+                <div class="card-title-elements ms-auto">
+                    <a href="{% url 'detalle_articulo' producto.pk %}" class="btn btn-secondary">
+                        <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
+                    </a>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                {% if es_moto %}
+                    <p class="text-muted">
+                        Asigna el color a las motos disponibles que aún no lo tienen, o corrige el de una que se registró con el color equivocado.
+                        Solo se listan las series disponibles (no vendidas). No cambia el stock total del kardex, solo lo reparte entre colores.
+                    </p>
+                    {% if series_disponibles %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" style="max-width: 860px;">
+                                <thead class="table-primary"><tr><th>N° chasis</th><th>N° motor</th><th>Color actual</th><th>Nuevo color</th></tr></thead>
+                                <tbody>
+                                    {% for s in series_disponibles %}
+                                    <tr>
+                                        <td>{{ s.prod_ser_nro_chasis }}</td>
+                                        <td>{{ s.prod_ser_nro_motor|default:"-" }}</td>
+                                        <td>{{ s.prod_var.prod_var_color|default:"Sin color" }}</td>
+                                        <td>
+                                            <select name="color_{{ s.pk }}" class="form-select form-select-sm">
+                                                <option value="">Sin cambiar</option>
+                                                {% for v in variantes %}
+                                                <option value="{{ v.pk }}" {% if s.prod_var_id == v.pk %}selected{% endif %}>{{ v.prod_var_color }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><span class="tf-icon bx bx-save bx-18px me-1"></span> Guardar colores</button>
+                    </form>
+                    {% else %}
+                        <div class="alert alert-info mb-0">No hay series disponibles para editar (todas están vendidas/extraídas).</div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted">
+                        Stock del kardex: <strong>{{ stock_kardex }}</strong> · repartido hoy entre las variantes: <strong>{{ suma_variantes }}</strong>.
+                        Indica cuántas unidades hay de cada variante; la suma debe ser igual al stock del kardex. No cambia el stock total.
+                    </p>
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" style="max-width: 640px;">
+                                <thead class="table-primary"><tr><th>Código</th><th>Color</th><th>Talla</th><th style="width:140px;">Unidades</th></tr></thead>
+                                <tbody>
+                                    {% for v in variantes %}
+                                    <tr>
+                                        <td>{{ v.prod_var_codigo }}</td>
+                                        <td>{{ v.prod_var_color|default:"-" }}</td>
+                                        <td>{{ v.prod_var_talla|default:"-" }}</td>
+                                        <td><input type="number" min="0" step="1" name="stock_{{ v.pk }}" value="{{ v.prod_var_stock }}" class="form-control form-control-sm"></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><span class="tf-icon bx bx-save bx-18px me-1"></span> Guardar distribución</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

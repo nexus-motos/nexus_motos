@@ -1,0 +1,17 @@
+/* Compras anuladas: fila atenuada en la lista y banda en el detalle */
+#ingresos-table tr.fila-anulada td,
+#ventas-table tr.fila-anulada td {
+  color: #8a8f9c;
+}
+
+#ingresos-table tr.fila-anulada td .mov-numdoc,
+#ingresos-table tr.fila-anulada td .mov-precio,
+#ventas-table tr.fila-anulada td .mov-numdoc,
+#ventas-table tr.fila-anulada td .mov-precio {
+  text-decoration: line-through;
+}
+
+.banda-anulada {
+  margin-bottom: 1rem;
+  border-left: 4px solid #d92d20;
+}

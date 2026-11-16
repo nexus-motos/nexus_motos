@@ -10,3 +10,13 @@
     background-position: right calc(.375em + .1875rem) center;
     background-size: calc(.75em + .375rem) calc(.75em + .375rem);
 }*/
+
+/* Avisos de SweetAlert2: por encima del modal "Seleccionar artículos" y del menú */
+.mi-container-sw {
+  z-index: 9999 !important;
+  pointer-events: auto;
+}
+
+.mi-popup-sw {
+  z-index: 10000 !important;
+}

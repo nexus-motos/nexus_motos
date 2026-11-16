@@ -6,3 +6,27 @@ backups/
 local.env
 get-pip.py
 .static_debug/
+
+# Secretos y entorno local
+.env
+.env.*
+!.env.example
+
+# Python
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs, temporales y respaldos
+*.log
+*.tmp
+*.sqlite3
+*.tar.gz
+*.dump

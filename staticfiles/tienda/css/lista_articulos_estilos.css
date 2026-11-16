@@ -11,6 +11,19 @@
     font-size: 14px;
 }
 
+/* Pestaña activa: mismo azul que el título (text-primary), igual que Variables */
+#articulos-tabs .nav-link.active,
+#articulos-tabs .nav-link.active:hover {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #fff;
+}
+
+#productos-table thead th {
+    text-align: center !important;
+    vertical-align: middle;
+}
+
 .badge-stock {
   width: 90px; /* Ajusta según lo que necesites */
 }

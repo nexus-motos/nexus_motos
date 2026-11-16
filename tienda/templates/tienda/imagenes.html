@@ -1,0 +1,119 @@
+{% extends 'tienda/base2.html'%}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tienda/css/imagenes_estilos.css' %}?v=1" />
+{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="m-0 text-primary">Imágenes</h4>
+                    <a href="javascript:history.back()" class="btn btn-secondary"><i class="bx bx-left-arrow-alt"></i> Regresar</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-carrusel" role="tab">Carrusel del inicio</button></li>
+                </ul>
+
+                <div class="tab-content p-0 shadow-none">
+                <div class="tab-pane fade show active" id="tab-carrusel" role="tabpanel">
+                    <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+                        <i class="bx bx-info-circle fs-4"></i>
+                        <div>
+                            <strong>Resolución recomendada:</strong> {{ recomendacion_carrusel }}
+                            <br>La imagen se recorta al centro y se optimiza sola al subirla. Se muestran por orden, de arriba hacia abajo.
+                        </div>
+                    </div>
+
+                    <form id="form-subir" class="row g-2 align-items-end mb-4" enctype="multipart/form-data" autocomplete="off"
+                          data-url="{% url 'imagenes_subir' %}">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold" for="imagen">Imagen</label>
+                            <input type="file" id="imagen" name="imagen" class="form-control" accept="image/jpeg,image/png,image/webp" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold" for="alt">Texto alternativo (opcional)</label>
+                            <input type="text" id="alt" name="alt" class="form-control" maxlength="120" placeholder="Ej. Promoción de cascos">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold" for="enlace">Enlace (opcional)</label>
+                            <input type="text" id="enlace" name="enlace" class="form-control" maxlength="255" placeholder="/catalogo/motos/">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-primary" id="btn-subir"><i class="bx bx-upload"></i> Subir</button>
+                        </div>
+                        <div class="col-12">
+                            <div id="error-subir" class="text-danger small"></div>
+                            <div class="form-text">{{ banners|length }} de {{ max_carrusel }} imágenes. Si no hay ninguna activa, el inicio muestra las imágenes por defecto.</div>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered text-center align-middle w-100">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th style="width: 60px;">Orden</th>
+                                    <th>Vista previa</th>
+                                    <th>Texto alternativo / Enlace</th>
+                                    <th style="width: 110px;">Estado</th>
+                                    <th style="width: 150px;">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for b in banners %}
+                                <tr data-id="{{ b.imagen_id }}">
+                                    <td>
+                                        <div class="d-flex flex-column align-items-center gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-mover" data-direccion="subir" {% if forloop.first %}disabled{% endif %} title="Subir"><i class="bx bx-chevron-up"></i></button>
+                                            <span class="fw-semibold">{{ b.imagen_orden }}</span>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-mover" data-direccion="bajar" {% if forloop.last %}disabled{% endif %} title="Bajar"><i class="bx bx-chevron-down"></i></button>
+                                        </div>
+                                    </td>
+                                    <td><img src="{% url 'imagen_servir' b.imagen_id %}?v={{ b.imagen_hash }}" alt="{{ b.imagen_alt|default:'' }}" class="vista-previa {% if not b.imagen_estado %}inactiva{% endif %}"></td>
+                                    <td class="text-start">
+                                        <input type="text" class="form-control form-control-sm mb-1 campo-alt" maxlength="120" placeholder="Texto alternativo" value="{{ b.imagen_alt|default:'' }}">
+                                        <input type="text" class="form-control form-control-sm campo-enlace" maxlength="255" placeholder="Enlace (opcional)" value="{{ b.imagen_enlace|default:'' }}">
+                                    </td>
+                                    <td>
+                                        <div class="form-check form-switch d-flex justify-content-center">
+                                            <input class="form-check-input toggle-estado" type="checkbox" role="switch" {% if b.imagen_estado %}checked{% endif %}>
+                                        </div>
+                                        <small class="text-muted">{% if b.imagen_estado %}Activa{% else %}Oculta{% endif %}</small>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-guardar" title="Guardar texto y enlace"><i class="bx bx-save"></i></button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger btn-eliminar" title="Eliminar"><i class="bx bx-trash"></i></button>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-muted py-4">Aún no hay imágenes. Sube la primera.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    window.IMAGENES_URLS = {
+        mover: "{% url 'imagenes_mover' 0 %}",
+        estado: "{% url 'imagenes_estado' 0 %}",
+        editar: "{% url 'imagenes_editar' 0 %}",
+        eliminar: "{% url 'imagenes_eliminar' 0 %}"
+    };
+</script>
+<script src="{% static 'tienda/js/imagenes.js' %}?v=1"></script>
+{% endblock %}

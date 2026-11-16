@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'catalogo/css/catalogo_accesorios.css' %}" />
+<link rel="stylesheet" href="{% static 'catalogo/css/catalogo_accesorios.css' %}?v=2" />
 {% endblock %}
 
 {% block content %}
@@ -18,7 +18,13 @@
       <div class="filter-sidebar p-3 bg-light border rounded">
         <h6 class="text-muted mb-3">Buscar por...</h6>
 
+        <label class="custom-check mb-3">
+            <input type="checkbox" class="filtro" name="disponibles" value="1">
+            <span class="label-text">Solo disponibles</span>
+        </label>
+
         <!-- Grupo: Categoría -->
+        {% if tipos %}
         <div class="filter-group mb-3">
           <button class="btn-toggle-filter btn btn-toggle w-100 d-flex justify-content-between align-items-center border-bottom px-2 py-2"
                   data-bs-toggle="collapse" data-bs-target="#filtroCategoria" aria-expanded="false">
@@ -26,26 +32,18 @@
               <span class="toggle-icon">+</span>
           </button>
           <div class="collapse px-2" id="filtroCategoria">
+              {% for tipo in tipos %}
               <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="categoria" value="CASCO">
-                  <span class="label-text">CASCO</span>
+                  <input type="checkbox" class="filtro" name="categoria" value="{{ tipo }}">
+                  <span class="label-text">{{ tipo }}</span>
               </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="categoria" value="GUANTE">
-                  <span class="label-text">GUANTE</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="categoria" value="CAJUELA">
-                  <span class="label-text">CAJUELA</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="categoria" value="OTROS">
-                  <span class="label-text">OTROS</span>
-              </label>
+              {% endfor %}
           </div>
         </div>
+        {% endif %}
 
         <!-- Grupo: Marca -->
+        {% if marcas %}
         <div class="filter-group mb-3">
           <button class="btn-toggle-filter btn btn-toggle w-100 d-flex justify-content-between align-items-center border-bottom px-2 py-2"
                   data-bs-toggle="collapse" data-bs-target="#filtroMarca" aria-expanded="false">
@@ -53,48 +51,34 @@
               <span class="toggle-icon">+</span>
           </button>
           <div class="collapse px-2" id="filtroMarca">
+              {% for marca in marcas %}
               <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="LS2">
-                  <span class="label-text">LS2</span>
+                  <input type="checkbox" class="filtro" name="marca" value="{{ marca }}">
+                  <span class="label-text">{{ marca }}</span>
               </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="HOKEN">
-                  <span class="label-text">HOKEN</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="MEGA">
-                  <span class="label-text">MEGA</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="XKUDO">
-                  <span class="label-text">XKUDO</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="HRO">
-                  <span class="label-text">HRO</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="GENERICO">
-                  <span class="label-text">GENERICO</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="SCOYCO">
-                  <span class="label-text">SCOYCO</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="OREGON">
-                  <span class="label-text">OREGON</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="BJR">
-                  <span class="label-text">BJR</span>
-              </label>
-              <label class="custom-check">
-                  <input type="checkbox" class="filtro" name="marca" value="KRATOZ">
-                  <span class="label-text">KRATOZ</span>
-              </label>
+              {% endfor %}
           </div>
         </div>
+        {% endif %}
+
+        <!-- Grupo: Color -->
+        {% if colores %}
+        <div class="filter-group mb-3">
+          <button class="btn-toggle-filter btn btn-toggle w-100 d-flex justify-content-between align-items-center border-bottom px-2 py-2"
+                  data-bs-toggle="collapse" data-bs-target="#filtroColor" aria-expanded="false">
+              <span>Color</span>
+              <span class="toggle-icon">+</span>
+          </button>
+          <div class="collapse px-2" id="filtroColor">
+              {% for color in colores %}
+              <label class="custom-check">
+                  <input type="checkbox" class="filtro" name="color" value="{{ color }}">
+                  <span class="label-text">{{ color }}</span>
+              </label>
+              {% endfor %}
+          </div>
+        </div>
+        {% endif %}
 
         <!-- Grupo: Precio -->
         <div class="filter-group mb-3">
@@ -126,8 +110,7 @@
 {% block extra_js %}
 <script>
   const URL_BUSQUEDA = "{% url 'busqueda_accesorios' %}";
-  const STATIC_URL_IMG = "{% static 'tienda/img/' %}";
   const URL_DETALLE_A = "{% url 'detalle_accesorio' 0 %}";
 </script>
-<script src="{% static 'catalogo/js/catalogo_accesorios.js' %}"></script>
+<script src="{% static 'catalogo/js/catalogo_accesorios.js' %}?v=5"></script>
 {% endblock %}

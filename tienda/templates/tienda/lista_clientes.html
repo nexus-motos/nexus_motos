@@ -4,6 +4,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/vendor/libs/DataTables/DataTables-1.13.8/css/dataTables.bootstrap5.min.css' %}" />
 <link rel="stylesheet" href="{% static 'tienda/css/lista_clientes_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/reporte_mov_productos_estilos.css' %}" />
+<link rel="stylesheet" href="{% static 'tienda/css/listas_mejorado.css' %}?v=1" />
 {% endblock %}
 
 {% block content %}
@@ -27,30 +29,30 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-12 mb-4 order-0">
-                        <div class="table-responsive text-nowrap">
-                            <table id="clientes-table" class="table table-bordered text-center w-100">
-                                <thead class="table-primary">
+                        <div class="table-responsive">
+                            <table id="clientes-table" class="table tabla-mov w-100">
+                                <thead>
                                     <tr role="row">
-                                        <th class="text-center">Tipo documento</th>
-                                        <th class="text-center">Nro. documento</th>
-                                        <th class="text-center">Nombres </th>
-                                        <th class="text-center">Ap. Paterno</th>
-                                        <th class="text-center">Ap. Materno</th>
-                                        <th class="text-center">Teléfono</th>
-                                        <th class="text-center">Email</th>
-                                        <th class="text-center">Acciones</th>
+                                        <th>Tipo documento</th>
+                                        <th>Nro. documento</th>
+                                        <th>Nombres </th>
+                                        <th>Ap. Paterno</th>
+                                        <th>Ap. Materno</th>
+                                        <th>Teléfono</th>
+                                        <th>Email</th>
+                                        <th>Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="table-border-bottom-0">
+                                <tbody>
                                     {% for clientes in clientes %}
                                     <tr>
-                                        <td>{{ clientes.cliente_tipodocumento }}</td>
-                                        <td>{{ clientes.cliente_nrodocumento }}</td>
-                                        <td>{{ clientes.cliente_nombre }}</td>
-                                        <td>{{ clientes.cliente_paterno }}</td>
-                                        <td>{{ clientes.cliente_materno }}</td>
-                                        <td>{{ clientes.cliente_telefono }}</td>
-                                        <td>{{ clientes.cliente_email }}</td>
+                                        <td><span class="mov-prod-tipo">{{ clientes.cliente_tipodocumento }}</span><span class="mov-sub">Tipo documento</span></td>
+                                        <td><span class="mov-numdoc">{{ clientes.cliente_nrodocumento }}</span><span class="mov-sub">Nro. documento</span></td>
+                                        <td><span class="mov-prod-tipo">{{ clientes.cliente_nombre }}</span><span class="mov-sub">Nombres</span></td>
+                                        <td><span class="mov-prod-tipo">{{ clientes.cliente_paterno }}</span><span class="mov-sub">Ap. paterno</span></td>
+                                        <td><span class="mov-prod-tipo">{{ clientes.cliente_materno }}</span><span class="mov-sub">Ap. materno</span></td>
+                                        <td><span class="mov-numdoc">{{ clientes.cliente_telefono }}</span><span class="mov-sub">Teléfono</span></td>
+                                        <td class="no-mayus"><span class="mov-prod-tipo">{{ clientes.cliente_email|default_if_none:"-" }}</span><span class="mov-sub">Email</span></td>
                                         <td>
                                             <a href="{% url 'detalle_cliente' clientes.cliente_id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
                                             <a href="{% url 'editar_cliente' clientes.cliente_id %}" class="btn btn-sm btn-icon btn-outline-success" title="Editar"><i class="bx bx-pencil"></i></a>

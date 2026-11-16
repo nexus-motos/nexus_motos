@@ -1,0 +1,10 @@
+<label class="form-label d-block">{{ campo.label }}:</label>
+<div id="id_prod_categoria" class="d-flex flex-wrap gap-3" data-max="{{ form.max_categorias }}">
+    {% for opcion in campo %}
+    <div class="form-check mb-0">
+        {{ opcion.tag }}
+        <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+    </div>
+    {% endfor %}
+</div>
+{% if campo.errors %}<small class="text-danger">{{ campo.errors.0 }}</small>{% endif %}

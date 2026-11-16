@@ -1,3 +1,10 @@
+// Etiqueta de disponibilidad según el stock del almacén
+function etiquetaStock(stock) {
+  if (stock <= 0) return '<span class="stock-etiqueta stock-agotado">Agotado</span>';
+  if (stock <= 3) return `<span class="stock-etiqueta stock-bajo">¡Últimas ${stock}!</span>`;
+  return '';
+}
+
 const rango = document.getElementById("precioRange");
 const etiqueta = document.getElementById("precioLabel");
 
@@ -53,20 +60,26 @@ function cargarProductos() {
       contenedor.innerHTML = "";
 
       if (data.productos.length === 0) {
-        contenedor.innerHTML = "<p class='text-center'>No se encontraron productos.</p>";
+        contenedor.innerHTML = "<div class='resultados-estado'><i class='bx bx-search-alt'></i>No encontramos motos con esos filtros. Prueba quitando alguno.</div>";
         return;
       }
 
       data.productos.forEach(p => {
         contenedor.innerHTML += `
-          <div class="col-md-4 col-xl-3 mb-4">
-            <div class="card h-100" onclick="location.href='${URL_DETALLE_M.replace("0", p.id)}'" style="cursor: pointer;">
-              <img src="${STATIC_URL_IMG}${p.imagen}" class="card-img-top img-producto" alt="${p.modelo}">
-              <div class="card-body">
-                <h6 class="text-danger fw-bold">${p.marca}</h6>
-                <h5>${p.modelo}</h5>
-                <p class="mb-1">Motor: ${p.motor}</p>
-                <p class="fw-bold text-primary">S/. ${p.precio.toLocaleString()}</p>
+          <div class="col-6 col-md-4 col-xl-3 mb-4">
+            <div class="card producto-card h-100 ${p.stock <= 0 ? 'agotado' : ''}" onclick="location.href='${URL_DETALLE_M.replace("0", p.id)}'">
+              <div class="producto-img">
+                ${etiquetaStock(p.stock)}
+                <img src="${p.imagen}" class="card-img-top img-producto" alt="${p.modelo}" loading="lazy">
+              </div>
+              <div class="card-body d-flex flex-column">
+                <span class="producto-marca">${p.marca}</span>
+                <h5 class="producto-modelo">${p.modelo}</h5>
+                <p class="producto-dato"><i class="bx bx-cog"></i> ${p.motor}</p>
+                <div class="mt-auto d-flex justify-content-between align-items-end">
+                  <p class="producto-precio">S/ ${p.precio.toLocaleString()}</p>
+                  <span class="producto-ver">Ver más <i class="bx bx-right-arrow-alt"></i></span>
+                </div>
               </div>
             </div>
           </div>
@@ -104,7 +117,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btnLimpiarFiltros").addEventListener("click", function () {
       // Limpiar todos los checkboxes
-      document.querySelectorAll('.filter-group input[type="checkbox"]').forEach(input => {
+      document.querySelectorAll('.filtro').forEach(input => {
           input.checked = false;
       });
 

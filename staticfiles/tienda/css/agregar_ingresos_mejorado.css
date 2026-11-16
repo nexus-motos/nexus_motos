@@ -1,0 +1,507 @@
+/* Estilo de "Registrar nueva compra". Se carga después de agregar_ingresos_estilos.css. */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-suave-2: color-mix(in srgb, var(--bs-primary, #0d6efd) 14%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+  --pr-amarillo: #fff9db;
+  --pr-amarillo-borde: #f1d77a;
+}
+
+/* ---------- Tarjeta principal ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Datos del documento ---------- */
+#formEntrada .form-group label {
+  margin-bottom: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#formEntrada .form-control,
+#formEntrada .form-select {
+  border-radius: 10px;
+  border-color: var(--pr-borde);
+  background-color: #fbfcfe;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+#formEntrada .form-control:focus,
+#formEntrada .form-select:focus {
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#formEntrada .input-group > .form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#formEntrada .input-group > .btn {
+  border-radius: 0 10px 10px 0;
+}
+
+/* Datos del documento en 2 columnas, como un panel suave:
+   Proveedor | Tipo documento
+   N° documento | IGV (%)
+   Las dos filas originales se "disuelven" (display: contents) y el formulario pasa a ser una grilla de 2 columnas;
+   el resto del formulario (agregar productos, tabla, guardar) ocupa todo el ancho. */
+#formEntrada {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+#formEntrada > .row.g-3:nth-of-type(1),
+#formEntrada > .row.g-3:nth-of-type(2) {
+  display: contents;
+}
+
+#formEntrada > .row.g-3:nth-of-type(n+3),
+#formEntrada > .mt-4 {
+  grid-column: 1 / -1;
+}
+
+#formEntrada > .row.g-3:nth-of-type(1) > div,
+#formEntrada > .row.g-3:nth-of-type(2) > div {
+  width: auto;
+  max-width: none;
+  margin: 0 !important;
+  padding: 0.9rem 0.75rem 0.6rem;
+  background: var(--pr-suave);
+}
+
+#formEntrada > .row.g-3:nth-of-type(1) > div { border-top-left-radius: 14px; }
+#formEntrada > .row.g-3:nth-of-type(2) > div:nth-child(1) { border-top-right-radius: 14px; }
+#formEntrada > .row.g-3:nth-of-type(2) > div:nth-child(2) { border-bottom-left-radius: 14px; }
+#formEntrada > .row.g-3:nth-of-type(2) > div:nth-child(3) { border-bottom-right-radius: 14px; }
+
+#formEntrada > .row.g-3:nth-of-type(3) {
+  margin-top: 1.25rem;
+}
+
+/* En pantallas pequeñas vuelve a una sola columna */
+@media (max-width: 768px) {
+  #formEntrada { grid-template-columns: 1fr; }
+  #formEntrada > .row.g-3:nth-of-type(1) > div,
+  #formEntrada > .row.g-3:nth-of-type(2) > div { border-radius: 0 !important; }
+}
+
+/* ---------- Agregar productos / título de la tabla ---------- */
+#formEntrada .btn-primary {
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bs-primary, #0d6efd) 30%, transparent);
+}
+
+#formEntrada h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#formEntrada h4::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* Interruptor con IGV / sin IGV en la cabecera de "Precio und" */
+#tablaArticulos .th-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 0;
+  margin: 0.3rem 0 0;
+  padding-left: 0;
+}
+
+#tablaArticulos .th-switch .form-check-input {
+  float: none;
+  margin: 0;
+  cursor: pointer;
+}
+
+#tablaArticulos .th-switch .form-check-input:checked {
+  background-color: #b0b0b1;
+  border-color: #b0b0b1;
+}
+
+#tablaArticulos .th-switch .form-check-input:focus {
+  border-color: #b0b0b1;
+  box-shadow: 0 0 0 0.2rem rgba(176, 176, 177, 0.35);
+}
+
+#tablaArticulos .th-switch .form-check-label {
+  cursor: pointer;
+  font-size: 0.68rem;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+/* ---------- Tabla "Productos seleccionados" ---------- */
+#tablaArticulos {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--pr-borde);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+#tablaArticulos.table-bordered > :not(caption) > * > * {
+  border-width: 0 0 1px 0;
+  border-color: var(--pr-borde);
+}
+
+#tablaArticulos > thead > tr > th {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  background: var(--pr-suave-2);
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  border-bottom: 1px solid var(--pr-borde);
+}
+
+#tablaArticulos > tbody > tr.fila-producto > td {
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+}
+
+#tablaArticulos > tbody > tr.fila-producto:hover > td:not(.col-espacio):not(.col-quitar):not(.celda-gastos) {
+  background: var(--pr-suave);
+}
+
+/* La columna de espacio y la del botón quitar siguen "fuera" de la tabla */
+#tablaArticulos .col-espacio,
+#tablaArticulos .col-quitar {
+  background: #fff !important;
+  border-bottom-color: transparent !important;
+}
+
+#tablaArticulos td input.form-control,
+#tablaArticulos td select.form-select {
+  border-radius: 8px;
+  text-align: center;
+}
+
+#tablaArticulos td input.form-control:not(.is-invalid) {
+  border-color: var(--pr-borde);
+}
+
+/* Columnas de gastos: tono amarillo con un borde lateral que las agrupa */
+#tablaArticulos .celda-gastos {
+  background-color: var(--pr-amarillo);
+}
+
+#tablaArticulos .btn-gastos {
+  border-radius: 999px;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.6rem;
+  border-color: var(--pr-amarillo-borde);
+  background: #fff;
+  color: #8a6d00;
+}
+
+#tablaArticulos .btn-gastos:hover {
+  background: var(--pr-amarillo-borde);
+  color: #3d2f00;
+}
+
+/* Botón quitar: redondo y discreto hasta que se pasa el mouse */
+#tablaArticulos .col-quitar .btn-danger {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fdecec;
+  border-color: #fdecec;
+  color: #d92d20;
+  box-shadow: none;
+}
+
+#tablaArticulos .col-quitar .btn-danger:hover {
+  background: #d92d20;
+  border-color: #d92d20;
+  color: #fff;
+}
+
+/* Franja de gastos desplegable: arranca en la columna "Series / variantes" (las 8 columnas anteriores quedan vacías y sin fondo) */
+#tablaArticulos > tbody > tr.fila-gastos > td {
+  background: var(--pr-amarillo);
+  border-left: 4px solid var(--pr-amarillo-borde);
+  padding: 0.5rem 1rem 0.75rem;
+}
+
+#tablaArticulos > tbody > tr.fila-gastos > td.sin-fondo {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+#tablaArticulos .tabla-gastos th {
+  font-size: 0.68rem;
+  letter-spacing: 0.6px;
+  color: #7a6a2a;
+}
+
+#tablaArticulos .tabla-gastos td {
+  font-size: 0.82rem;
+}
+
+/* Variantes (color / talla) y series de las motos */
+#tablaArticulos .tabla-variantes td {
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+}
+
+#tablaArticulos .unidad-serie:not(:last-child) {
+  border-bottom-color: var(--pr-borde);
+}
+
+/* ---------- Pie: totales y resumen de costo real ---------- */
+#tablaArticulos > tfoot > tr > td {
+  padding-top: 1.25rem;
+}
+
+#tablaArticulos > tfoot p {
+  margin-bottom: 0.25rem;
+  color: var(--pr-texto-tenue);
+}
+
+#tablaArticulos > tfoot p strong {
+  color: #1f2a44;
+}
+
+#tablaArticulos > tfoot #totalEntrada {
+  font-size: 1.2rem;
+}
+
+#tablaArticulos > tfoot p:last-of-type {
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--pr-borde);
+}
+
+#tablaArticulos > tfoot .rounded {
+  border: 0 !important;
+  background: var(--pr-suave);
+  border-left: 4px solid var(--bs-primary, #0d6efd) !important;
+  border-radius: 10px !important;
+}
+
+/* ---------- Guardar ---------- */
+#formEntrada .mt-4.text-end .btn-primary {
+  padding: 0.6rem 1.6rem;
+  font-size: 1rem;
+}
+
+/* ---------- Modal "Seleccionar productos" (mismo estilo que en Registrar nueva venta) ---------- */
+#modalProductos .modal-content {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(31, 45, 80, 0.18);
+  /* Sin overflow:hidden: el tema dibuja el botón X fuera de la esquina y se recortaría */
+}
+
+#modalProductos .modal-header {
+  padding: 1rem 1.5rem;
+  background: var(--pr-suave);
+  border-bottom: 1px solid var(--pr-borde);
+  border-radius: 16px 16px 0 0;
+}
+
+#modalProductos .modal-title {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #1f2a44;
+}
+
+#modalProductos .modal-body {
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+
+/* Buscador e información de DataTables */
+#modalProductos .dataTables_filter label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#modalProductos .dataTables_filter input {
+  margin-left: 0.5rem;
+  min-width: 240px;
+  border: 1px solid var(--pr-borde);
+  border-radius: 10px;
+  background-color: #fbfcfe;
+  padding: 0.4rem 0.75rem;
+  text-transform: none;
+  letter-spacing: normal;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#modalProductos .dataTables_filter input:focus {
+  outline: 0;
+  background-color: #fff;
+  border-color: var(--bs-primary, #0d6efd);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bs-primary, #0d6efd) 15%, transparent);
+}
+
+#modalProductos .dataTables_info {
+  font-size: 0.78rem;
+  color: var(--pr-texto-tenue);
+}
+
+/* Tabla: cabecera suave y filas con aire */
+#modalProductos table.dataTable thead th {
+  padding: 0.85rem 0.75rem;
+  background: var(--pr-suave-2);
+  border-bottom: 0;
+  color: #3f4a63;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#modalProductos table.dataTable thead th:first-child { border-top-left-radius: 10px; }
+#modalProductos table.dataTable thead th:last-child { border-top-right-radius: 10px; }
+
+#modalProductos table.dataTable tbody td {
+  padding: 0.6rem 0.75rem;
+  vertical-align: middle;
+  text-align: center;
+  border-bottom: 1px solid var(--pr-borde);
+  color: #3f4a63;
+}
+
+#modalProductos table.dataTable tbody tr:hover > td {
+  background: var(--pr-suave);
+}
+
+/* contain: la imagen se ve completa (las motos, más anchas que altas, no se recortan) */
+#modalProductos .img-producto {
+  width: 76px;
+  height: 56px;
+  object-fit: contain;
+  padding: 2px;
+  border: 1px solid var(--pr-borde);
+  border-radius: 10px;
+  background: #fff;
+}
+
+#modalProductos .cod-producto {
+  font-weight: 600;
+  color: var(--bs-primary, #0d6efd);
+}
+
+/* Stock como píldora: verde con unidades, rojo en cero (al comprar sí se puede agregar, no se atenúa la fila) */
+#modalProductos .stock-chip {
+  display: inline-block;
+  min-width: 2.2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #e6f6ec;
+  color: #1c7a43;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+#modalProductos .stock-chip.cero {
+  background: #fdeaea;
+  color: #b42318;
+}
+
+/* Botón + redondo */
+#modalProductos table.dataTable .btn-success {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+#modalProductos table.dataTable .btn:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 {
+    border-radius: 12px;
+  }
+}
+
+/* ---------- Controles contra errores de registro ---------- */
+/* Alerta de gastos adicionales (varían más del umbral frente al último ingreso), en la celda de gastos */
+#tablaArticulos .alerta-fila {
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  text-align: left;
+  color: #b45309;
+  text-transform: none;
+}
+
+/* Total según factura y su indicador de cuadre */
+#tablaArticulos .total-factura {
+  display: inline-block;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+  background: var(--pr-suave);
+  border-radius: 10px;
+}
+
+#tablaArticulos .total-factura label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+#tablaArticulos .total-factura .form-control {
+  width: 150px;
+  margin-left: auto;
+  text-align: right;
+  border-radius: 10px;
+}
+
+#tablaArticulos .cuadre-doc {
+  margin-top: 0.3rem;
+  max-width: 260px;
+  margin-left: auto;
+  font-size: 0.72rem;
+  text-transform: none;
+}
+
+#tablaArticulos .cuadre-doc.cuadra { color: #1f8a4c; font-weight: 600; }
+#tablaArticulos .cuadre-doc.no-cuadra { color: #c0392b; font-weight: 600; }

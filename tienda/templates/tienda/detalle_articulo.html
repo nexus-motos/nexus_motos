@@ -11,7 +11,7 @@
         <div class="card mb-4">
             <div class="card-header">
               <div class="card-title header-elements">
-                <h4 class="m-0 me-2 text-primary">Detalle artículo</h4>
+                <h4 class="m-0 me-2 text-primary">Detalle producto</h4>
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
@@ -27,18 +27,146 @@
                 <div class="row">
                     <div class="col-md-6 col-12 mb-4">
                         <h3>{{ producto.prod_nombre }}</h3>
-                        <p><strong>Marca:</strong> {{ producto.prod_marca }}</p>
-                        <p><strong>Modelo:</strong> {{ producto.prod_modelo }}</p>
-                        <p><strong>Motor:</strong> {{ producto.prod_motor }}</p>
-                        <p><strong>Categoría:</strong> {{ producto.prod_categoria }}</p>
-                        <p><strong>Descuento:</strong> {{ descuento_porcentaje }}%</p>
-                        <p><strong>Precio venta:</strong> S/ {{ precio_vigente|floatformat:2 }}</p>
-                        <p><strong>Descripción:</strong><br>{{ producto.prod_descripcion|linebreaks }}</p>
-                        <p><strong>Fecha de registro:</strong> {{ producto.prod_fecha_registro|date:"Y-m-d H:i:s" }}</p>
+                        <p class="mb-1"><strong>Código:</strong> {{ producto.prod_codigo_interno }}</p>
+                        <p class="mb-1"><strong>Grupo:</strong> {{ producto.prod_grupo|default:"Sin grupo" }}</p>
+                        <p class="mb-1"><strong>Marca:</strong> {{ producto.prod_marca }}</p>
+                        <p class="mb-1"><strong>Modelo:</strong> {{ producto.prod_modelo }}</p>
+                        <p class="mb-1"><strong>Estado:</strong>
+                            {% if producto.prod_estado %}
+                                <span class="badge bg-label-success">Activo</span>
+                            {% else %}
+                                <span class="badge bg-label-secondary">Inactivo</span>
+                            {% endif %}
+                            <span class="badge {% if estado_stock == 'Agotado' %}bg-label-danger{% elif estado_stock == 'Por agotar' %}bg-label-warning{% elif estado_stock == 'Disponible' %}bg-label-success{% else %}bg-label-secondary{% endif %} ms-1">{{ estado_stock }}</span>
+                        </p>
+                        <p class="mb-1"><strong>Fecha de registro:</strong> {{ producto.prod_fecha_registro|date:"Y-m-d H:i:s" }}</p>
+
+                        <h5 class="mt-4 text-primary">Precio y stock</h5>
+                        {% if kardex %}
+                            <p class="mb-1"><strong>Stock actual:</strong> {{ kardex.kardex_stock_actual }} <small class="text-muted">(mínimo {{ kardex.kardex_stock_minimo }})</small></p>
+                            {# Suma de los documentos de entrada y salida (no las columnas del kardex, que guardan solo el último movimiento) #}
+                            <p class="mb-1"><strong>Entradas / salidas:</strong> {{ total_entradas }} / {{ total_salidas }}</p>
+                            {% if perm.ver_costos %}
+                                <p class="mb-1"><strong>Costo neto (sin IGV):</strong> S/ {{ kardex.kardex_precio_vigente|floatformat:2 }}</p>
+                                <p class="mb-1"><strong>Margen utilidad:</strong> {{ kardex.kardex_porcentaje_utilidad|floatformat:2 }}%</p>
+                            {% endif %}
+                            <p class="mb-1"><strong>Precio de venta (con IGV):</strong> S/ {{ precio_vigente|floatformat:2 }}</p>
+                        {% else %}
+                            <p class="text-muted">Sin movimientos de kardex.</p>
+                        {% endif %}
+
+                        {% if campos_ficha %}
+                            <h5 class="mt-4 text-primary">Ficha técnica</h5>
+                            {% for etiqueta, valor in campos_ficha %}
+                                <p class="mb-1"><strong>{{ etiqueta }}:</strong> {{ valor }}</p>
+                            {% endfor %}
+                        {% endif %}
+
+                        {% if producto.prod_descripcion %}
+                            <h5 class="mt-4 text-primary">Descripción</h5>
+                            <div>{{ producto.prod_descripcion|linebreaks }}</div>
+                        {% endif %}
                     </div>
-                    <div class="col-md-6 col-12 text-center">
-                        <img src="{% static 'tienda/img/' %}{{ producto.prod_imagen }}" alt="Imagen del producto"
-                            class="img-fluid rounded border shadow imgProd">
+                    <div class="col-md-6 col-12">
+                        <div class="text-center mb-4">
+                            <img src="{{ producto.url_imagen }}" alt="Imagen del producto"
+                                class="img-fluid rounded border shadow imgProd">
+                            {% if galeria %}
+                            <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                                {% for foto in galeria %}
+                                <a href="{% url 'imagen_producto_foto' foto.prod_img_id %}" target="_blank" rel="noopener">
+                                    <img src="{% url 'imagen_producto_foto' foto.prod_img_id %}?m=1&v={{ foto.prod_img_hash }}" alt="Foto {{ forloop.counter|add:1 }}"
+                                         class="rounded border" style="width: 64px; height: 64px; object-fit: cover;">
+                                </a>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        {% if series %}
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <h5 class="text-primary mb-0">Series
+                                    {% if series_sin_color %}<span class="badge bg-label-warning ms-1">{{ series_sin_color }} sin color</span>{% endif %}
+                                </h5>
+                                {% if perm.configuracion and hay_series_disponibles %}
+                                    <a href="{% url 'distribuir_variantes' producto.pk %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bx bx-edit"></i> Editar color de series
+                                    </a>
+                                {% endif %}
+                            </div>
+                            <div class="table-responsive mb-4">
+                                <table class="table table-sm">
+                                    <thead><tr><th>N° chasis</th><th>N° motor</th><th>Color</th><th>Estado</th><th>Última actualización</th></tr></thead>
+                                    <tbody>
+                                        {% for s in series %}
+                                        <tr>
+                                            <td>{{ s.prod_ser_nro_chasis }}</td>
+                                            <td>{{ s.prod_ser_nro_motor|default:"-" }}</td>
+                                            <td>{{ s.prod_var.prod_var_color|default:"-" }}</td>
+                                            <td>{% if s.prod_ser_estado == 1 %}<span class="badge bg-label-success">DISPONIBLE</span>{% else %}<span class="badge bg-label-danger">EXTRAÍDO</span>{% endif %}</td>
+                                            <td>{{ s.prod_ser_fecha_sit|date:"Y-m-d H:i" }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endif %}
+
+                        {% if variantes %}
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <h5 class="text-primary mb-0">Variantes</h5>
+                                {% if perm.configuracion and producto.prod_grupo != 'MOTOCICLETA' %}
+                                    <a href="{% url 'distribuir_variantes' producto.pk %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bx bx-layer"></i> Distribuir stock
+                                    </a>
+                                {% endif %}
+                            </div>
+                            {% if desajuste %}
+                                <div class="alert alert-warning py-2 small">
+                                    El stock por variante suma <strong>{{ desajuste.variantes }}</strong> y el del kardex es <strong>{{ desajuste.kardex }}</strong>.
+                                    {% if perm.configuracion %}
+                                        {% if producto.prod_grupo == 'MOTOCICLETA' %}Usa "Editar color de series" en la sección "Series" para repartirlo.{% else %}Usa "Distribuir stock" para repartirlo.{% endif %}
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                            <div class="table-responsive mb-4">
+                                <table class="table table-sm">
+                                    <thead><tr><th>Código</th><th>Color</th><th>Talla</th>{% if producto.prod_grupo != 'MOTOCICLETA' %}<th class="text-end">Entradas / salidas</th>{% endif %}<th class="text-end">Stock</th><th>Estado</th></tr></thead>
+                                    <tbody>
+                                        {% for v in variantes %}
+                                        <tr>
+                                            <td>{{ v.prod_var_codigo }}</td>
+                                            <td>{{ v.prod_var_color|default:"-" }}</td>
+                                            <td>{{ v.prod_var_talla|default:"-" }}</td>
+                                            {% if producto.prod_grupo != 'MOTOCICLETA' %}<td class="text-end">{{ v.entradas }} / {{ v.salidas }}</td>{% endif %}
+                                            <td class="text-end">{{ v.prod_var_stock }}</td>
+                                            <td>{% if v.prod_var_estado %}<span class="badge bg-label-success">Activa</span>{% else %}<span class="badge bg-label-secondary">Inactiva</span>{% endif %}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endif %}
+
+                        {% if historial_precios %}
+                            <h5 class="text-primary">Historial de precios</h5>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead><tr><th>Desde</th><th>Hasta</th><th>Stock</th>{% if perm.ver_costos %}<th>Costo</th><th>Margen</th>{% endif %}<th>Precio</th></tr></thead>
+                                    <tbody>
+                                        {% for h in historial_precios %}
+                                        <tr>
+                                            <td>{{ h.fecha_inicio|date:"Y-m-d H:i" }}</td>
+                                            <td>{% if h.fecha_fin %}{{ h.fecha_fin|date:"Y-m-d H:i" }}{% else %}Vigente{% endif %}</td>
+                                            <td>{{ h.hist_stock }}</td>
+                                            {% if perm.ver_costos %}<td>S/ {{ h.hist_costo|floatformat:2 }}</td><td>{{ h.hist_margen|floatformat:2 }}%</td>{% endif %}
+                                            <td>S/ {{ h.hist_precio_venta|floatformat:2 }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>

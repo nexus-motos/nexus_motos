@@ -1,0 +1,109 @@
+/* Estilo del menú lateral (lista de módulos). Se carga desde base2.html, después de menu_activo.css.
+   Misma tipografía que las pantallas nuevas: etiquetas pequeñas en mayúsculas con espaciado, pesos 500/600/700. */
+
+/* ---------- Fondo: un tono más claro que el del tema (#2b2c40) ---------- */
+.layout-menu.bg-menu-theme,
+.bg-menu-theme {
+  background-color: #373a54 !important;
+}
+
+.bg-menu-theme .menu-inner-shadow {
+  background: linear-gradient(#373a54 41%, rgba(55, 58, 84, 0.11) 95%, rgba(55, 58, 84, 0));
+}
+
+/* ---------- Marca ---------- */
+.bg-menu-theme .app-brand {
+  padding-bottom: 0.9rem;
+}
+
+/* ---------- Encabezados de bloque (Operación, Administración, Otros) ---------- */
+.bg-menu-theme .menu-header {
+  margin: 1.1rem 0 0.35rem;
+  padding: 0 1.75rem;
+}
+
+.bg-menu-theme .menu-header .menu-header-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* Se quita la línea separadora: las píldoras ya separan los módulos */
+.bg-menu-theme .menu-inner > .menu-item + .menu-item {
+  margin-top: 0.15rem;
+  padding-top: 0;
+  background-image: none;
+}
+
+/* ---------- Módulos ---------- */
+.bg-menu-theme .menu-inner > .menu-item > .menu-link {
+  margin: 0.1rem 0.85rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.96rem;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.86);
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.bg-menu-theme .menu-inner > .menu-item > .menu-link .menu-icon {
+  margin-right: 0.7rem;
+  font-size: 1.3rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.bg-menu-theme .menu-inner > .menu-item:not(.active) > .menu-link:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.bg-menu-theme .menu-inner > .menu-item:not(.active) > .menu-link:hover .menu-icon {
+  color: #fff;
+}
+
+/* Módulo activo: píldora azul con degradado y sombra suave */
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link {
+  color: #fff !important;
+  font-weight: 600;
+  background: linear-gradient(135deg, #3d8bff, #0069d9) !important;
+  box-shadow: 0 4px 12px rgba(0, 105, 217, 0.4);
+}
+
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link .menu-icon {
+  color: #fff;
+}
+
+/* Sin la barra blanca del borde derecho */
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-inner > .menu-item.active:before {
+  display: none;
+}
+
+/* ---------- Submódulos ---------- */
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-sub > .menu-item > .menu-link {
+  margin: 0.05rem 0.85rem 0.05rem 1.6rem;
+  padding: 0.45rem 0.9rem 0.45rem 2.4rem;
+  border-radius: 9px;
+  font-size: 0.91rem;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.8);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-sub > .menu-item > .menu-link:before {
+  left: 1rem;
+}
+
+.bg-menu-theme .menu-sub > .menu-item:not(.active) > .menu-link:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.bg-menu-theme .menu-sub > .menu-item.active > .menu-link {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff !important;
+  font-weight: 600;
+}

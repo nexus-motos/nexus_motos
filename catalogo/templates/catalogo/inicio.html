@@ -2,56 +2,102 @@
 {% load static %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'catalogo/css/inicio.css' %}" />
+<link rel="stylesheet" href="{% static 'catalogo/css/inicio.css' %}?v=4" />
 {% endblock %}
 
 {% block content %}
-    <div class="row justify-content-center align-items-center h-100 catalogo-opciones">
-        <div class="col-md-6 d-flex align-items-center justify-content-center inicio-accion">
-            <div class="box-container">
-                <div class="big-box" onclick="location.href='{% url 'catalogo_motos' %}'" style="background-image: url('/static/catalogo/img/inicio_moto.webp');">
-                    <span>Catálogo<br>de motos</span>
-                </div>
+<div class="inicio">
+
+    <!-- CARRUSEL (sin botones: avanza solo) -->
+    <div id="carruselInicio" class="carousel slide carousel-fade carrusel" data-bs-ride="carousel" data-bs-interval="5000" data-bs-pause="false" data-bs-touch="true">
+        <div class="carousel-inner">
+            {% for b in carrusel %}
+            <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                {% if b.imagen_enlace %}<a href="{{ b.imagen_enlace }}">{% endif %}
+                <img src="{% url 'imagen_servir' b.imagen_id %}?v={{ b.imagen_hash }}" alt="{{ b.imagen_alt|default:'Nexus Motos' }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% if b.imagen_enlace %}</a>{% endif %}
             </div>
-        </div>
-        <div class="col-md-6 d-flex align-items-center justify-content-center inicio-accion">
-            <div class="box-container">
-                <div class="big-box" onclick="location.href='{% url 'catalogo_accesorios' %}'" style="background-image: url('/static/catalogo/img/inicio_accesorio.webp');">
-                    <span>Catálogo<br>de accesorios</span>
-                </div>
+            {% empty %}
+            {# Respaldo: aún no hay banners activos en Configuración → Imágenes #}
+            <div class="carousel-item active">
+                <img src="{% static 'catalogo/img/carrusel_1.jpg' %}" alt="Nexus Motos">
             </div>
-        </div>
-    </div>
-    <div class="row d-flex flex-column flex-md-row text-white servicio-tecnico">
-        <div class="servicio-texto d-flex align-items-center justify-content-center text-center text-md-start px-4 py-5 col-md-6">
-            <h2 class="fw-bold">SERVICIO<br>TÉCNICO</h2>
-        </div>
-        <div class="servicio-detalle d-flex align-items-center justify-content-center col-md-6 p-4">
-            <div class="p-4 text-center text-white" style="max-width: 350px; border-radius: 15px;">
-                <img src="{% static 'catalogo/img/logo-nexus.png' %}" alt="Nexus" class="img-fluid mb-3" style="max-height: 60px;">
-                <h5 class="fw-bold color-title-w">MECÁNICA NEXUS</h5>
-                <p class="mb-1">PSJE. FRANCIA 25 DPTO. 27G</p>
-                <p class="mb-3">938996508</p>
-                <a href="https://www.waze.com/ul?ll=-12.0464,-77.0428&navigate=yes" target="_blank" class="btn btn-light border d-inline-flex align-items-center gap-2">
-                    <img src="{% static 'catalogo/img/logo-waze.png' %}" alt="Waze" width="24" height="24">
-                    Waze
-                </a>
+            <div class="carousel-item">
+                <img src="{% static 'catalogo/img/carrusel_2.jpg' %}" alt="Nexus Motos" loading="lazy">
             </div>
+            {% endfor %}
         </div>
     </div>
 
-    <!-- MARCAS DE MOTOS -->
-    <div class="row text-center text-white py-2 marcas">
-        <h5 class="mb-4 fw-bold color-title-w">MARCAS DE MOTOS</h5>
-        <div class="col-12 d-flex flex-wrap justify-content-center gap-4 marcas-logos">
-            <img src="{% static 'catalogo/img/logo-honda.png' %}" alt="Honda" class="logo-marca">
-            <img src="{% static 'catalogo/img/logo-nexus.png' %}" alt="Yamaha" class="logo-marca">
-            <img src="{% static 'catalogo/img/logo-yamaha.png' %}" alt="Suzuki" class="logo-marca">
-            <img src="{% static 'catalogo/img/logo-suzuki.png' %}" alt="Bajaj" class="logo-marca">
-            <img src="{% static 'catalogo/img/logo-bajaj.png' %}" alt="KTM" class="logo-marca">
-            <!-- Puedes seguir agregando más -->
-        </div>
+    <div class="inicio-cuerpo">
+
+        <!-- CATÁLOGOS -->
+        <section class="categorias">
+            <a href="{% url 'catalogo_motos' %}" class="categoria" style="background-image: url('{% static 'catalogo/img/inicio_moto.webp' %}');">
+                <div class="categoria-velo"></div>
+                <div class="categoria-texto">
+                    <h3>Catálogo de motos</h3>
+                    <p>Descubre y cotiza tu próxima moto.</p>
+                    <span class="categoria-link">Explorar <i class="bx bx-right-arrow-alt"></i></span>
+                </div>
+            </a>
+            <a href="{% url 'catalogo_accesorios' %}" class="categoria" style="background-image: url('{% static 'catalogo/img/inicio_accesorio.webp' %}');">
+                <div class="categoria-velo"></div>
+                <div class="categoria-texto">
+                    <h3>Catálogo de accesorios</h3>
+                    <p>Cascos, guantes y todo para rodar protegido.</p>
+                    <span class="categoria-link">Explorar <i class="bx bx-right-arrow-alt"></i></span>
+                </div>
+            </a>
+        </section>
+
+        <!-- MOTOS POPULARES -->
+        {% if motos_populares %}
+        <section class="seccion">
+            <h2 class="seccion-titulo"><span>Motos más populares</span></h2>
+            <div class="row">
+                {% for p in motos_populares %}
+                    {% url 'detalle_moto' p.id as url_moto %}
+                    {% include 'catalogo/_tarjeta_producto.html' with p=p url=url_moto %}
+                {% endfor %}
+            </div>
+            <div class="seccion-ver-mas"><a href="{% url 'catalogo_motos' %}">Ver más <i class="bx bx-right-arrow-alt"></i></a></div>
+        </section>
+        {% endif %}
+
+        <!-- ACCESORIOS POPULARES -->
+        {% if accesorios_populares %}
+        <section class="seccion">
+            <h2 class="seccion-titulo"><span>Accesorios más populares</span></h2>
+            <div class="row">
+                {% for p in accesorios_populares %}
+                    {% url 'detalle_accesorio' p.id as url_acc %}
+                    {% include 'catalogo/_tarjeta_producto.html' with p=p url=url_acc %}
+                {% endfor %}
+            </div>
+            <div class="seccion-ver-mas"><a href="{% url 'catalogo_accesorios' %}">Ver más <i class="bx bx-right-arrow-alt"></i></a></div>
+        </section>
+        {% endif %}
+
+        <!-- CONTACTO -->
+        <section class="seccion" id="contacto">
+            <h2 class="seccion-titulo"><span>Contacto</span></h2>
+            <div class="contacto">
+                <div class="contacto-datos">
+                    <h3>Contáctanos</h3>
+                    <p><i class="bx bx-map"></i><span>Madre de Dios - Tambopata - Inambari<br>Cal. Francisco Bolognesi - Mz Nro. S/n<br><small>(a media cuadra del Colegio Enmanuel)</small></span></p>
+                    <p><i class="bx bx-phone"></i><a href="tel:976970400">976970400</a></p>
+                    <p><i class="bx bx-envelope"></i><a href="mailto:contacto@nexusmotos.store">contacto@nexusmotos.store</a></p>
+                </div>
+                <div class="contacto-mapa">
+                    <img src="{% static 'catalogo/img/nexus_logo.webp' %}" alt="Nexus Motos">
+                    <a href="https://www.google.com/maps/place/Nexus+Motos/@-13.0984035,-70.3680991,18z/data=!4m6!3m5!1s0x91655fd0838a04e5:0x3b2eb023188726f9!8m2!3d-13.0984633!4d-70.3673118!16s%2Fg%2F11vs4l6l9h?entry=ttu&g_ep=EgoyMDI2MTExMC4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener" class="btn-mapa">
+                        <img src="{% static 'catalogo/img/maps_logo.jpeg' %}" alt="" width="22" height="22"> Cómo llegar
+                    </a>
+                </div>
+            </div>
+        </section>
+
     </div>
+</div>
 {% endblock%}
-
-

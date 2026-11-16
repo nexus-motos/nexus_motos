@@ -31,3 +31,48 @@
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+
+/* ---------- Formulario "Editar usuario" ---------- */
+.card.mb-4 {
+    border: 0;
+    border-radius: 16px;
+    box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.editar-usuario .seccion-form {
+    display: flex;
+    align-items: center;
+    margin: 0.75rem 0 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e4e8f0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7385;
+}
+
+.editar-usuario label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #4a4f68;
+    margin-bottom: 0.3rem;
+}
+
+.editar-usuario .form-control {
+    border-radius: 10px;
+    border: 1px solid #d6d9e8;
+}
+
+.editar-usuario .input-group > .form-control { border-radius: 10px 0 0 10px; }
+.editar-usuario .input-group > .btn { border-radius: 0 10px 10px 0; border-color: #d6d9e8; }
+
+.editar-usuario .form-control:focus {
+    border-color: #696cff;
+    box-shadow: 0 0 0 3px rgba(105, 108, 255, 0.18);
+}
+
+.editar-usuario .form-control:disabled {
+    background: #f4f5fa;
+    cursor: not-allowed;
+}

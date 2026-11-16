@@ -1,0 +1,68 @@
+/* Estilo de "Detalle cliente". Mismo lenguaje visual que "Registrar nueva compra" y "Detalle salida". */
+
+:root {
+  --pr-borde: #e4e8f0;
+  --pr-suave: color-mix(in srgb, var(--bs-primary, #0d6efd) 7%, #ffffff);
+  --pr-texto-tenue: #6b7385;
+}
+
+/* ---------- Tarjeta y título ---------- */
+.card.mb-4 {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+}
+
+.card-header .card-title h4 {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ---------- Ficha del cliente: panel suave en 3 columnas ---------- */
+.cliente-ficha {
+  padding: 1.1rem 0.75rem 0.6rem;
+  background: var(--pr-suave);
+  border-radius: 14px;
+}
+
+.cliente-ficha .cliente-nombre {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0.5rem 0.9rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #1f2a44;
+}
+
+.cliente-ficha .cliente-nombre::before {
+  content: "";
+  width: 5px;
+  height: 1.3em;
+  border-radius: 3px;
+  background: var(--bs-primary, #0d6efd);
+}
+
+/* Etiqueta pequeña arriba y valor debajo */
+.cliente-ficha .dato {
+  padding: 0.4rem 0.5rem 0.7rem;
+  font-weight: 500;
+  color: #1f2a44;
+}
+
+.cliente-ficha .dato > strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--pr-texto-tenue);
+}
+
+/* ---------- Pantallas pequeñas ---------- */
+@media (max-width: 768px) {
+  .card.mb-4 {
+    border-radius: 12px;
+  }
+}

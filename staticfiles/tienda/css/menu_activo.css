@@ -1,0 +1,47 @@
+/* Panel lateral: resalta el módulo y el subitem seleccionados.
+   El tema (vendor/css/theme-default.css) los pinta con azul #007bff al 16% sobre el fondo oscuro #2b2c40
+   (contraste 2.9:1, menor que el del texto inactivo). Aquí se refuerzan sin tocar el archivo del tema.
+   Azul #0069d9 = el tono hover de primary (#007bff); blanco sobre él = contraste 5.2:1. */
+
+/* Módulo activo: Dashboard, Reportes y los grupos (Almacén, Compras, Ventas, Configuración) */
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link {
+  color: #fff !important;
+  background-color: #0069d9 !important;
+}
+
+.bg-menu-theme .menu-inner > .menu-item.active > .menu-link .menu-icon {
+  color: #fff;
+}
+
+/* Barra del borde derecho */
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-inner > .menu-item.active:before {
+  background: #fff;
+}
+
+/* Subitem activo (p. ej. Artículos dentro de Almacén): texto blanco y en negrita */
+.bg-menu-theme .menu-sub > .menu-item.active > .menu-link {
+  color: #fff !important;
+  font-weight: 600;
+}
+
+
+/* Separador fino entre módulos consecutivos (Almacén, Compras, Ventas, Reportes...). Los encabezados "Operación" y
+   "Administración" ya separan sus bloques. Es una línea de 1px que respeta los márgenes de los enlaces (1rem a cada lado). */
+.bg-menu-theme .menu-inner > .menu-item + .menu-item {
+  margin-top: 0.3125rem;
+  padding-top: 0.3125rem;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14));
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: calc(100% - 2rem) 1px;
+}
+
+/* Subitems con sangría: más a la derecha que el texto de su módulo, con la viñeta desplazada en la misma medida,
+   para ver a qué módulo pertenecen (el tema los deja a 3rem, casi a la altura del nombre del módulo). */
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-sub > .menu-item > .menu-link {
+  padding-left: 3.75rem;
+}
+
+.layout-wrapper:not(.layout-horizontal) .bg-menu-theme .menu-sub > .menu-item > .menu-link:before {
+  left: 2.375rem;
+}

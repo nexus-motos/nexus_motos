@@ -1,9 +1,12 @@
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse, JsonResponse, HttpRequest
+from django.http import HttpResponse, HttpResponseNotModified, HttpResponseRedirect, Http404, JsonResponse, HttpRequest
+from django.templatetags.static import static
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
-from tienda.models import TblProducto, TblKardex, TblUsuario, TblCliente, TblTipoUsuario, TblCargo, TblProductoTalla, TblVenta, TblMetodoPago, TblDetVenta, TblSalida, TblTipoDocAlmacen, TblDetSalida
-from django.db.models import Q
+from tienda.models import TblProducto, TblKardex, TblUsuario, TblCliente, TblTipoUsuario, TblCargo, TblProductoVariante, TblVenta, TblMetodoPago, TblDetVenta, TblSalida, TblTipoDocAlmacen, TblDetSalida
+from tienda.variantes import orden_talla, resolver_variante, descontar_stock
+from tienda.models import TblOpcion, TblImagen, TblProductoImagen
+from django.db.models import Q, Sum
 from django.db import transaction, connection
 from django.contrib.auth import update_session_auth_hash, logout, get_user_model
 from django.contrib.auth.hashers import make_password
@@ -11,6 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
 from django.conf import settings
+from django.core.cache import cache
 from utils.email import send_mail_api
 from utils.pdf_venta import preparar_detalle_pdf, ruta_logo_pdf
 from django.core.validators import validate_email
@@ -21,7 +25,10 @@ from xhtml2pdf import pisa
 from num2words import num2words
 from io import BytesIO
 from functools import wraps
+import datetime
 import random
+import requests
+import re
 import string
 import os
 import json
@@ -43,12 +50,229 @@ def logout_no_cliente(view_func):
         return view_func(request, *args, **kwargs)
     return _wrapped_view
 
+def _populares(grupo, cantidad=4):
+    """Los productos activos con kardex más vendidos del grupo (ventas no anuladas).
+    Si hay menos vendidos que `cantidad`, se completa con los registrados más recientemente."""
+    vendidos = (TblDetVenta.objects
+                .filter(prod__prod_grupo=grupo, prod__prod_estado=True, venta__venta_eliminado=False)
+                .values('prod_id').annotate(total=Sum('det_venta_cantidad')).order_by('-total', 'prod_id'))
+    orden = [v['prod_id'] for v in vendidos]
+    base = TblProducto.objects.filter(prod_grupo=grupo, prod_estado=True, tblkardex__isnull=False).select_related('tblkardex')
+    por_id = {p.prod_id: p for p in base.filter(prod_id__in=orden)}
+    productos = [por_id[i] for i in orden if i in por_id][:cantidad]
+    if len(productos) < cantidad:
+        faltan = cantidad - len(productos)
+        productos += list(base.exclude(prod_id__in=[p.prod_id for p in productos]).order_by('-prod_id')[:faltan])
+
+    colores = {}
+    if grupo == 'ACCESORIO':
+        for prod_id, color in (TblProductoVariante.objects.filter(prod__in=productos, prod_var_estado=True)
+                               .exclude(prod_var_color='').values_list('prod_id', 'prod_var_color')
+                               .distinct().order_by('prod_var_color')):
+            colores.setdefault(prod_id, []).append(color)
+
+    return [{
+        'id': p.prod_id,
+        'marca': p.prod_marca,
+        'modelo': p.prod_modelo,
+        'motor': p.prod_motor,
+        'colores': ', '.join(colores.get(p.prod_id, [])),
+        'precio': p.tblkardex.precio_venta,
+        'imagen': p.url_miniatura,
+    } for p in productos]
+
+
 @logout_no_cliente
 def inicio(request):
     """
     Renderiza la página de inicio del catálogo.
     """
-    return render(request, 'catalogo/inicio.html')
+    return render(request, 'catalogo/inicio.html', {
+        'carrusel': list(TblImagen.carrusel_activo()),   # banners subidos en Configuración → Imágenes (vacío: se usan los de respaldo)
+        'motos_populares': _populares('MOTOCICLETA'),
+        'accesorios_populares': _populares('ACCESORIO'),
+    })
+
+
+def imagen_servir(request, imagen_id):
+    """Sirve un banner del carrusel guardado en MySQL (tbl_imagen). Público. Con ETag + Cache-Control el navegador no lo vuelve
+    a descargar. Las fotos de producto se sirven con `imagen_producto` (portada) e `imagen_producto_foto` (galería)."""
+    try:
+        imagen = TblImagen.objects.only('imagen_hash', 'imagen_mime', 'imagen_datos').get(pk=imagen_id)
+    except TblImagen.DoesNotExist:
+        raise Http404('La imagen no existe.')
+    etag = f'"{imagen.imagen_hash}"'
+    if request.headers.get('If-None-Match') == etag:
+        respuesta = HttpResponseNotModified()
+    else:
+        respuesta = HttpResponse(bytes(imagen.imagen_datos), content_type=imagen.imagen_mime)
+    respuesta['ETag'] = etag
+    respuesta['Cache-Control'] = 'public, max-age=86400'
+    return respuesta
+
+
+def imagen_producto_foto(request, foto_id):
+    """Foto de la galería de un producto (tbl_producto_imagen). ?m=1 devuelve la miniatura. La URL lleva ?v=<hash> en las páginas,
+    así que se puede cachear un día; el ETag cubre el resto."""
+    miniatura = request.GET.get('m') == '1'
+    foto = (TblProductoImagen.objects.filter(pk=foto_id, prod_img_estado=True)
+            .defer('prod_img_datos', 'prod_img_miniatura').first())
+    if foto is None:
+        raise Http404('La imagen no existe.')
+    etag = f'"{foto.prod_img_hash}{"-m" if miniatura else ""}"'
+    if request.headers.get('If-None-Match') == etag:
+        respuesta = HttpResponseNotModified()
+    else:
+        contenido = None
+        if miniatura:
+            contenido = TblProductoImagen.objects.filter(pk=foto.pk).values_list('prod_img_miniatura', flat=True).first()
+        if not contenido:   # sin miniatura se entrega la imagen completa
+            contenido = TblProductoImagen.objects.filter(pk=foto.pk).values_list('prod_img_datos', flat=True).first()
+        respuesta = HttpResponse(bytes(contenido), content_type=foto.prod_img_mime)
+    respuesta['ETag'] = etag
+    respuesta['Cache-Control'] = 'public, max-age=86400'
+    return respuesta
+
+
+def imagen_producto(request, prod_id):
+    """Foto principal de un producto. La URL depende solo del id: sirve la portada guardada en MySQL (tbl_producto_imagen,
+    prod_img_principal = 1); si el producto aún no la tiene allí, redirige al archivo antiguo de staticfiles/tienda/img (prod_imagen).
+    ?m=1 devuelve la miniatura. Se revalida con ETag en cada visita (304 si no cambió) porque la URL no cambia al reemplazar la foto."""
+    miniatura = request.GET.get('m') == '1'
+    portada = TblProductoImagen.portada(prod_id)
+    if portada is None:
+        nombre = TblProducto.objects.filter(pk=prod_id).values_list('prod_imagen', flat=True).first()
+        if not nombre:
+            raise Http404('El producto no tiene imagen.')
+        respuesta = HttpResponseRedirect(static('tienda/img/' + nombre))
+        respuesta['Cache-Control'] = 'public, max-age=300'
+        return respuesta
+
+    etag = f'"{portada.prod_img_hash}{"-m" if miniatura else ""}"'
+    if request.headers.get('If-None-Match') == etag:
+        respuesta = HttpResponseNotModified()
+    else:
+        contenido = None
+        if miniatura:
+            contenido = TblProductoImagen.objects.filter(pk=portada.pk).values_list('prod_img_miniatura', flat=True).first()
+        if not contenido:   # sin miniatura se entrega la imagen completa
+            contenido = TblProductoImagen.objects.filter(pk=portada.pk).values_list('prod_img_datos', flat=True).first()
+        respuesta = HttpResponse(bytes(contenido), content_type=portada.prod_img_mime)
+    respuesta['ETag'] = etag
+    respuesta['Cache-Control'] = 'no-cache'
+    return respuesta
+
+
+def buscar_productos(request):
+    """Sugerencias del buscador del encabezado: motos y accesorios cuya marca, modelo o tipo contengan el texto."""
+    q = request.GET.get('q', '').strip()
+    if len(q) < 2:
+        return JsonResponse({'resultados': []})
+
+    filtro = Q()
+    for palabra in q.split()[:4]:  # cada palabra debe aparecer en marca, modelo o tipo
+        filtro &= Q(prod_marca__icontains=palabra) | Q(prod_modelo__icontains=palabra) | Q(prod_tipo__icontains=palabra)
+    productos = (TblProducto.objects.filter(filtro, prod_estado=True, tblkardex__isnull=False)
+                 .select_related('tblkardex').order_by('prod_grupo', 'prod_marca', 'prod_modelo')[:8])
+
+    resultados = [{
+        'grupo': 'Moto' if p.prod_grupo == 'MOTOCICLETA' else 'Accesorio',
+        'marca': p.prod_marca,
+        'modelo': p.prod_modelo,
+        'precio': p.tblkardex.precio_venta,
+        'imagen': p.url_miniatura,
+        'url': reverse('detalle_moto' if p.prod_grupo == 'MOTOCICLETA' else 'detalle_accesorio', args=[p.prod_id]),
+    } for p in productos]
+    return JsonResponse({'resultados': resultados})
+
+class ErrorEnvioCorreo(Exception):
+    """El correo no salió: la operación que lo requería se revierte."""
+
+
+def _consultas_excedidas(request, prefijo, maximo=15):
+    """Límite de consultas por hora y por IP a los servicios de Factiliza (DNI/RUC) desde pantallas públicas: protege la cuota
+    del API y evita barridos de documentos. Cuenta esta consulta; devuelve True si ya se superó el máximo."""
+    ip = (request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+          or request.META.get('REMOTE_ADDR', ''))
+    clave = f'{prefijo}:{ip}'
+    consultas = cache.get(clave, 0)
+    if consultas >= maximo:
+        return True
+    cache.set(clave, consultas + 1, 3600)
+    return False
+
+
+def consultar_dni_registro(request):
+    """Autocompleta nombre y apellidos en el registro público consultando el DNI en Factiliza.
+    Es público (el visitante aún no tiene cuenta): devuelve solo nombre, apellidos y dirección
+    (`direccion_completa` de Factiliza) y limita las consultas por IP para no agotar la cuota del API
+    ni permitir barridos de DNIs. También lo usa el modal "Completa tus datos" del carrito."""
+    dni = (request.GET.get('dni') or '').strip()
+    if not (dni.isdigit() and len(dni) == 8):
+        return JsonResponse({'success': False, 'error': 'El DNI debe tener 8 dígitos.'})
+
+    if _consultas_excedidas(request, 'consulta_dni_registro'):  # por hora
+        return JsonResponse({'success': False, 'error': 'Demasiadas consultas. Completa tus datos manualmente o inténtalo más tarde.'}, status=429)
+
+    try:
+        response = requests.get(f"https://api.factiliza.com/v1/dni/info/{dni}",
+                                headers={'Authorization': f'Bearer {settings.FACTILIZA_TOKEN}'}, timeout=10)
+        if response.status_code != 200:
+            return JsonResponse({'success': False, 'error': 'No encontramos ese DNI. Completa tus datos manualmente.'})
+        data = response.json().get('data') or {}
+        return JsonResponse({
+            'success': True,
+            'nombres': data.get('nombres'),
+            'apellido_paterno': data.get('apellido_paterno'),
+            'apellido_materno': data.get('apellido_materno'),
+            'direccion': data.get('direccion_completa') or data.get('direccion'),
+        })
+    except Exception:
+        return JsonResponse({'success': False, 'error': 'No pudimos consultar el DNI. Completa tus datos manualmente.'})
+
+
+def _factiliza_ruc(ruc):
+    """Razón social y dirección de un RUC según Factiliza: {'ruc', 'razon_social', 'direccion'}, o None si no se encuentra o el
+    servicio no responde. Cachea una hora por RUC (los datos casi no cambian y así no se gasta cuota del API)."""
+    clave = f'factiliza_ruc:{ruc}'
+    datos = cache.get(clave)
+    if datos is not None:
+        return datos
+    try:
+        respuesta = requests.get(f'https://api.factiliza.com/v1/ruc/info/{ruc}',
+                                 headers={'Authorization': f'Bearer {settings.FACTILIZA_TOKEN}'}, timeout=10)
+        if respuesta.status_code != 200:
+            return None
+        data = respuesta.json().get('data') or {}
+    except (requests.RequestException, ValueError):
+        return None
+    razon_social = (data.get('nombre_o_razon_social') or '').strip()
+    if not razon_social:
+        return None
+    datos = {
+        'ruc': ruc,
+        'razon_social': razon_social,
+        'direccion': (data.get('direccion_completa') or data.get('direccion') or '').strip(),
+    }
+    cache.set(clave, datos, 3600)
+    return datos
+
+
+def consultar_ruc_carrito(request):
+    """Autocompleta razón social y dirección al pedir factura en el carrito (visitantes y clientes con sesión).
+    Público y con límite por IP, como la consulta de DNI."""
+    ruc = (request.GET.get('ruc') or '').strip()
+    if not (ruc.isdigit() and len(ruc) == 11):
+        return JsonResponse({'success': False, 'error': 'El RUC debe tener 11 dígitos.'})
+
+    if cache.get(f'factiliza_ruc:{ruc}') is None and _consultas_excedidas(request, 'consulta_ruc_carrito'):
+        return JsonResponse({'success': False, 'error': 'Demasiadas consultas. Inténtalo más tarde.'}, status=429)
+
+    datos = _factiliza_ruc(ruc)
+    if datos is None:
+        return JsonResponse({'success': False, 'error': 'No encontramos ese RUC. Verifica el número.'})
+    return JsonResponse({'success': True, 'razon_social': datos['razon_social'], 'direccion': datos['direccion']})
+
 
 def validar_documento_cliente(request):
     documento = request.GET.get('documento')
@@ -80,53 +304,73 @@ def registro_cliente(request):
         sexo = request.POST.get('sexo')
         contrasena = generar_contrasena()
 
+        # La fecha de nacimiento no puede ser futura ni de hace más de 110 años (el navegador ya lo valida; aquí se refuerza)
+        try:
+            fecha_nac = datetime.date.fromisoformat(nacimiento or '')
+        except ValueError:
+            return JsonResponse({'error': 'Ingresa una fecha de nacimiento válida.'}, status=400)
+        hoy = timezone.localdate()
+        if fecha_nac > hoy or fecha_nac < hoy.replace(year=hoy.year - 110, day=min(hoy.day, 28)):
+            return JsonResponse({'error': 'Ingresa una fecha de nacimiento válida.'}, status=400)
+
         try:
             # Obtener tipo de usuario y cargo predeterminado para clientes
             tipo_cliente = TblTipoUsuario.objects.get(tipo_usuario_descrip__iexact='cliente')
             cargo_nulo = TblCargo.objects.get(cargo_emp_descrip__iexact='Sin_cargo')
 
-            # Crear usuario
-            nuevo_usuario = TblUsuario.objects.create(
-                usuario_tipodocumento=tipo_documento,
-                usuario_nrodocumento=documento,
-                usuario_nombre=nombre,
-                usuario_paterno=paterno,
-                usuario_materno=materno,
-                usuario_direccion=direccion,
-                usuario_fechanac=nacimiento,
-                usuario_sexo=sexo,
-                usuario_email=correo,
-                usuario_cambiopwd=True,
-                cargo=cargo_nulo,
-                tipo_usuario=tipo_cliente,
-                username=documento,
-                password=make_password(contrasena)
-            )
+            # Si el correo no sale, se deshace el alta: el cliente no puede quedar creado sin recibir su contraseña
+            with transaction.atomic():
+                # Crear usuario
+                nuevo_usuario = TblUsuario.objects.create(
+                    usuario_tipodocumento=tipo_documento,
+                    usuario_nrodocumento=documento,
+                    usuario_nombre=nombre,
+                    usuario_paterno=paterno,
+                    usuario_materno=materno,
+                    usuario_direccion=direccion,
+                    usuario_fechanac=nacimiento,
+                    usuario_sexo=sexo,
+                    usuario_email=correo,
+                    usuario_cambiopwd=True,
+                    cargo=cargo_nulo,
+                    tipo_usuario=tipo_cliente,
+                    username=documento,
+                    password=make_password(contrasena)
+                )
 
-            # Crear cliente vinculado
-            TblCliente.objects.create(
-                cliente_tipodocumento=tipo_documento,
-                cliente_nrodocumento=documento,
-                cliente_nombre=nombre,
-                cliente_paterno=paterno,
-                cliente_materno=materno,
-                cliente_fechanac=nacimiento,
-                cliente_telefono=telefono,
-                cliente_email=correo,
-                cliente_sexo=sexo,
-                cliente_direccion=direccion,
-                usuario=nuevo_usuario
-            )
+                # Crear cliente vinculado
+                TblCliente.objects.create(
+                    cliente_tipodocumento=tipo_documento,
+                    cliente_nrodocumento=documento,
+                    cliente_nombre=nombre,
+                    cliente_paterno=paterno,
+                    cliente_materno=materno,
+                    cliente_fechanac=nacimiento,
+                    cliente_telefono=telefono,
+                    cliente_email=correo,
+                    cliente_sexo=sexo,
+                    cliente_direccion=direccion,
+                    usuario=nuevo_usuario
+                )
 
-            # Enviar correo
-            send_mail_api(
-                subject='Bienvenido a Nexus Motos',
-                message=f'Hola {nombre}, ya eres parte de nuestros clientes. Tu usuario es: {documento} y tu contraseña: {contrasena}',
-                recipient_list=[correo],
-            )
+                # Enviar correo
+                try:
+                    send_mail_api(
+                        subject='Bienvenido a Nexus Motos',
+                        message=f'Hola {nombre}, ya eres parte de nuestros clientes. Tu usuario es: {documento} y tu contraseña: {contrasena}',
+                        recipient_list=[correo],
+                    )
+                except Exception as e_correo:
+                    traceback.print_exc()
+                    raise ErrorEnvioCorreo(str(e_correo))
 
             return JsonResponse({'mensaje': f'Se le envió su usuario y contraseña al correo {correo}'})
 
+        except ErrorEnvioCorreo as e:
+            mensaje = 'No pudimos enviar el correo con tu contraseña. No se creó tu cuenta; inténtalo nuevamente en unos minutos.'
+            if settings.DEBUG:  # en desarrollo mostrar la causa real (p. ej. falta BREVO_API_KEY)
+                mensaje += f' [DEBUG: {e}]'
+            return JsonResponse({'error': mensaje}, status=500)
         except Exception as e:
             return JsonResponse({'error': f'Ocurrió un error: {str(e)}'}, status=500)
 
@@ -173,27 +417,76 @@ def detalle_catalogo(request, prod_id):
         return HttpResponse(f"Error al cargar producto: {e}")
 
 #### CATALOGO MOTOS ####
+def _filtro_categorias(categorias):
+    """Productos que tienen ALGUNA de las categorías. prod_categoria guarda varias separadas por ", "
+    ("Deportiva, Pistera"), así que se busca la palabra completa: 'Deportiva' no debe coincidir con 'Semideportiva'.
+    Sin distinguir mayúsculas (la lista guarda DEPORTIVA y los datos anteriores Deportiva): __iregex, porque en MySQL
+    __regex usa REGEXP BINARY."""
+    filtro = Q()
+    for categoria in categorias:
+        filtro |= Q(prod_categoria__iregex=r'(^|, )' + re.escape(categoria) + r'(,|$)')
+    return filtro
+
+
+def _productos_en_stock(grupo):
+    """Productos activos del grupo con stock en almacén: kardex > 0 y, si tienen variantes activas,
+    al menos una con stock (las inactivas no se pueden comprar). Es lo que alimenta las opciones de los filtros."""
+    productos = list(TblProducto.objects.filter(prod_grupo=grupo, prod_estado=True, tblkardex__kardex_stock_actual__gt=0))
+    stock_variantes = {}
+    for prod_id, stock_var in (TblProductoVariante.objects.filter(prod__in=productos, prod_var_estado=True)
+                               .values_list('prod_id', 'prod_var_stock')):
+        stock_variantes[prod_id] = stock_variantes.get(prod_id, 0) + int(stock_var or 0)
+    return [p for p in productos if stock_variantes.get(p.prod_id, 1) > 0]
+
+def _colores_en_stock(productos):
+    """Colores de las variantes activas con stock de esos productos (opciones del filtro "Color")."""
+    return sorted(TblProductoVariante.objects
+                  .filter(prod__in=productos, prod_var_estado=True, prod_var_stock__gt=0)
+                  .exclude(prod_var_color='').values_list('prod_var_color', flat=True).distinct())
+
+def _filtro_colores(colores):
+    """Productos con alguna variante activa con stock en alguno de esos colores."""
+    return Q(prod_id__in=TblProductoVariante.objects
+             .filter(prod_var_color__in=colores, prod_var_estado=True, prod_var_stock__gt=0)
+             .values('prod_id'))
+
 @logout_no_cliente
 def catalogo_motos(request):
-    return render(request, 'catalogo/catalogo_motos.html')
+    # Solo se ofrecen marcas, categorías, cilindradas y colores de las motos que hoy hay en almacén
+    motos = _productos_en_stock('MOTOCICLETA')
+    marcas_en_stock = {p.prod_marca for p in motos}
+    categorias_en_stock = set()
+    for p in motos:
+        categorias_en_stock.update(c.strip().upper() for c in (p.prod_categoria or '').split(',') if c.strip())
+    return render(request, 'catalogo/catalogo_motos.html', {
+        'marcas': [m for m in TblOpcion.marcas_por_tipo().get(TblOpcion.TIPO_MOTOCICLETA, []) if m in marcas_en_stock],
+        'categorias': [c for c in TblOpcion.nombres(TblOpcion.CATEGORIA) if c.upper() in categorias_en_stock],
+        'cilindradas': sorted({p.prod_cilindrada for p in motos if p.prod_cilindrada},
+                              key=lambda c: (int(re.sub(r'\D', '', c) or 0), c)),
+        'colores': _colores_en_stock(motos),
+    })
 
 def busqueda_motos(request):
     filtros = Q()
     
     marcas = request.GET.getlist('marca')
     categorias = request.GET.getlist('categoria')
-    motores = request.GET.getlist('motor')
+    cilindradas = request.GET.getlist('cilindrada')
+    colores = request.GET.getlist('color')
     precio_max = request.GET.get('precio_max')
-    
+    solo_disponibles = request.GET.get('disponibles') == '1'
+
     if marcas:
         filtros &= Q(prod_marca__in=marcas)
     if categorias:
-        filtros &= Q(prod_categoria__in=categorias)
-    if motores:
-        filtros &= Q(prod_motor__in=motores)
+        filtros &= _filtro_categorias(categorias)
+    if cilindradas:
+        filtros &= Q(prod_cilindrada__in=cilindradas)
+    if colores:
+        filtros &= _filtro_colores(colores)
 
     try:
-        productos = TblProducto.objects.filter(filtros, prod_tipo='MOTOCICLETA', prod_estado=True).select_related('tblkardex')
+        productos = TblProducto.objects.filter(filtros, prod_grupo='MOTOCICLETA', prod_estado=True).select_related('tblkardex')
     except Exception as e:
         # Mostrar el error solo en la consola
         print("Error:")
@@ -210,6 +503,9 @@ def busqueda_motos(request):
         precio = kardex.precio_venta
         if techo is not None and precio > techo:
             continue
+        stock = max(0, int(kardex.kardex_stock_actual or 0))   # el mismo stock del almacén
+        if solo_disponibles and stock <= 0:
+            continue
         data.append({
             'id': p.prod_id,
             'nombre': p.prod_nombre,
@@ -218,7 +514,8 @@ def busqueda_motos(request):
             'marca': p.prod_marca,
             'categoria': p.prod_categoria,
             'precio': precio,
-            'imagen': p.prod_imagen  # asegúrate que sea URL accesible (usa MEDIA_URL si necesario)
+            'stock': stock,
+            'imagen': p.url_miniatura,
         })
     
     return JsonResponse({'productos': data})
@@ -228,18 +525,50 @@ def detalle_moto(request, prod_id):
     try:
         kardex = TblKardex.objects.get(prod=producto)
         precio = kardex.precio_venta
+        stock_actual = max(0, int(kardex.kardex_stock_actual or 0))
     except TblKardex.DoesNotExist:
         kardex = None
         precio = None
-    
+        stock_actual = 0
+
+    categorias = [c.strip() for c in (producto.prod_categoria or '').split(',') if c.strip()]
     relacionados = TblProducto.objects.filter(
-        prod_categoria=producto.prod_categoria,
+        _filtro_categorias(categorias) if categorias else Q(pk__in=[]),
         tblkardex__isnull=False
     ).exclude(prod_id=prod_id).select_related('tblkardex')[:5]
+
+    # Colores de la moto: los de sus variantes activas con stock (no se elige color al comprar: la moto se cotiza)
+    colores = [c.title() for c in TblProductoVariante.objects.filter(prod=producto, prod_var_estado=True, prod_var_stock__gt=0)
+               .exclude(prod_var_color='').order_by('prod_var_color').values_list('prod_var_color', flat=True).distinct()]
+
+    # Ficha técnica: solo los datos que tiene la moto
+    ficha = [(etiqueta, valor) for etiqueta, valor in [
+        ('Marca', producto.prod_marca),
+        ('Modelo', producto.prod_modelo),
+        ('Categoría', ', '.join(c.title() for c in categorias)),
+        ('Motor', producto.prod_motor),
+        ('Cilindrada', producto.prod_cilindrada),
+        ('Potencia', producto.prod_potencia),
+        ('Año de fabricación', producto.prod_aniofabricacion),
+        ('Freno delantero', producto.prod_freno_delantero),
+        ('Freno posterior', producto.prod_freno_posterior),
+        ('Neumático delantero', producto.prod_neumatico_delantero),
+        ('Neumático posterior', producto.prod_neumatico_posterior),
+        ('Suspensión delantera', producto.prod_suspension_delantera),
+        ('Suspensión posterior', producto.prod_suspension_posterior),
+        ('Rendimiento por galón', producto.prod_rendimiento_galon),
+        ('Colores', ', '.join(colores)),
+        ('Código', producto.prod_codigo_interno),
+    ] if valor]
 
     return render(request, "catalogo/detalle_moto.html", {
         "producto": producto,
         "precio": precio,
+        "stock_actual": stock_actual,
+        "categorias": [c.title() for c in categorias],
+        "colores": colores,
+        "ficha": ficha,
+        "galeria": list(TblProductoImagen.galeria(prod_id)),
         "relacionados": relacionados,
     })
 
@@ -333,22 +662,34 @@ def enviar_cotizacion(request):
 #### CATALOGO ACCESORIOS ####
 @logout_no_cliente
 def catalogo_accesorios(request):
-    return render(request, 'catalogo/catalogo_accesorios.html')
+    # Filtros desde las listas configurables: tipos de accesorio y sus marcas (una marca puede estar en varios tipos)
+    # Solo se ofrecen tipos y marcas de los accesorios que hoy hay en almacén
+    accesorios = _productos_en_stock('ACCESORIO')
+    tipos_en_stock = {p.prod_tipo for p in accesorios}
+    tipos = [t for t in TblOpcion.nombres(TblOpcion.TIPO) if t != TblOpcion.TIPO_MOTOCICLETA and t in tipos_en_stock]
+    marcas = sorted({p.prod_marca for p in accesorios if p.prod_marca})
+    return render(request, 'catalogo/catalogo_accesorios.html', {
+        'tipos': tipos, 'marcas': marcas, 'colores': _colores_en_stock(accesorios),
+    })
 
 def busqueda_accesorios(request):
     filtros = Q()
     
     categorias = request.GET.getlist('categoria')
     marcas = request.GET.getlist('marca')
+    colores_sel = request.GET.getlist('color')
     precio_max = request.GET.get('precio_max')
-    
+    solo_disponibles = request.GET.get('disponibles') == '1'
+
+    if colores_sel:
+        filtros &= _filtro_colores(colores_sel)
     if categorias:
-        filtros &= Q(prod_codigo__in=categorias)
+        filtros &= Q(prod_tipo__in=categorias)
     if marcas:
         filtros &= Q(prod_marca__in=marcas)
 
     try:
-        productos = TblProducto.objects.filter(filtros, prod_tipo='ACCESORIO', prod_estado=True).select_related('tblkardex')
+        productos = TblProducto.objects.filter(filtros, prod_grupo='ACCESORIO', prod_estado=True).select_related('tblkardex')
     except Exception as e:
         # Mostrar el error solo en la consola
         print("Error:")
@@ -357,6 +698,17 @@ def busqueda_accesorios(request):
     # El slider filtra por PRECIO DE VENTA (con margen), no por costo
     techo = float(precio_max) if precio_max else None
     
+    # Colores de cada accesorio: los de sus variantes activas (reemplaza al antiguo campo "tono")
+    colores = {}
+    for prod_id, color in (TblProductoVariante.objects.filter(prod__in=productos, prod_var_estado=True)
+                           .exclude(prod_var_color='').values_list('prod_id', 'prod_var_color').distinct().order_by('prod_var_color')):
+        colores.setdefault(prod_id, []).append(color)
+
+    # Con variantes, lo vendible es la suma del stock de las variantes activas (las inactivas no se pueden comprar)
+    stock_variantes = {}
+    for prod_id, stock_var in TblProductoVariante.objects.filter(prod__in=productos, prod_var_estado=True).values_list('prod_id', 'prod_var_stock'):
+        stock_variantes[prod_id] = stock_variantes.get(prod_id, 0) + int(stock_var or 0)
+
     data = []
     for p in productos:
         kardex = getattr(p, 'tblkardex', None)
@@ -365,15 +717,19 @@ def busqueda_accesorios(request):
         precio = kardex.precio_venta
         if techo is not None and precio > techo:
             continue
+        stock = max(0, stock_variantes[p.prod_id] if p.prod_id in stock_variantes else int(kardex.kardex_stock_actual or 0))
+        if solo_disponibles and stock <= 0:
+            continue
         data.append({
+            'stock': stock,
             'id': p.prod_id,
             'nombre': p.prod_nombre,
             'modelo': p.prod_modelo,
-            'tono': p.prod_tono,
+            'colores': colores.get(p.prod_id, []),
             'marca': p.prod_marca,
             'categoria': p.prod_categoria,
             'precio': precio,
-            'imagen': p.prod_imagen  # asegúrate que sea URL accesible (usa MEDIA_URL si necesario)
+            'imagen': p.url_miniatura,
         })
     
     return JsonResponse({'productos': data})
@@ -389,34 +745,54 @@ def detalle_accesorio(request, prod_id):
         stock_actual = 0
         precio = None
 
-    tallas = TblProductoTalla.objects.filter(prod=producto)
-
-    # Verificar si ya está en el carrito y ajustar stock disponible
+    # Variantes activas (color / talla) con su stock disponible = stock de la variante menos lo que ya hay en el carrito
     carrito = request.session.get('carrito', {})
-    cantidades_en_carrito = {}
+    variantes_activas = list(TblProductoVariante.objects.filter(prod=producto, prod_var_estado=True))
 
-    for key, item in carrito.items():
-        # clave puede ser "prodid" o "prodid_talla"
-        pid_session = str(item.get('prod_id') or str(key).split('_')[0])
-        if str(prod_id) != pid_session:
+    por_variante = {}   # variante_id -> unidades en el carrito
+    sin_variante = 0    # unidades en el carrito de un producto sin variantes
+    for item in carrito.values():
+        if int(item.get('prod_id') or 0) != int(prod_id):
             continue
+        cantidad_item = int(item.get('cantidad', 0))
+        variante_item = item.get('variante_id')
+        if not variante_item and item.get('talla'):
+            # Ítem de antes de las variantes: solo traía la talla
+            coincide = next((v for v in variantes_activas if v.prod_var_color == '' and v.prod_var_talla == item['talla']), None)
+            variante_item = coincide.pk if coincide else None
+        if variante_item:
+            por_variante[variante_item] = por_variante.get(variante_item, 0) + cantidad_item
+        else:
+            sin_variante += cantidad_item
 
-        talla_item = (item.get('talla') or '')
-        cantidades_en_carrito[talla_item] = cantidades_en_carrito.get(talla_item, 0) + int(item.get('cantidad', 0))
+    variantes = []
+    for v in sorted(variantes_activas, key=lambda x: (x.prod_var_color, orden_talla(x.prod_var_talla))):
+        en_carrito_variante = por_variante.get(v.pk, 0)
+        variantes.append({
+            'id': v.pk, 'color': v.prod_var_color, 'talla': v.prod_var_talla,
+            'stock': v.prod_var_stock, 'en_carrito': en_carrito_variante,
+            'disponible': max(0, v.prod_var_stock - en_carrito_variante),
+        })
+    colores = sorted({v['color'] for v in variantes if v['color']})
+    tallas = sorted({v['talla'] for v in variantes if v['talla']}, key=orden_talla)
 
-    en_carrito = cantidades_en_carrito.get('', 0)
+    en_carrito = sin_variante
+    stock_disponible = None if variantes else max(0, stock_actual - en_carrito)
 
-    if not tallas.exists():
-        stock_disponible = max(0, stock_actual - en_carrito)
-    else:
-        stock_disponible = None
-        for talla in tallas:
-            cant_carrito_talla = cantidades_en_carrito.get(talla.prod_talla_codigo, 0)
-            talla.en_carrito = cant_carrito_talla
-            talla.stock_disponible = max(0, int(talla.prod_talla_stock or 0) - cant_carrito_talla)
+    # Ficha técnica del accesorio: solo los datos que tiene (colores y tallas salen de sus variantes activas)
+    ficha = [(etiqueta, valor) for etiqueta, valor in [
+        ('Tipo', producto.prod_tipo),
+        ('Marca', producto.prod_marca),
+        ('Modelo', producto.prod_modelo),
+        ('Material', producto.prod_material),
+        ('Certificación', producto.prod_certificacion),
+        ('Colores', ', '.join(c.title() for c in colores)),
+        ('Tallas', ', '.join(tallas)),
+        ('Código', producto.prod_codigo_interno),
+    ] if valor]
 
     relacionados = TblProducto.objects.filter(
-        prod_codigo=producto.prod_codigo,
+        prod_tipo=producto.prod_tipo,
         tblkardex__isnull=False
     ).exclude(prod_id=prod_id).select_related('tblkardex')[:5]
 
@@ -424,9 +800,13 @@ def detalle_accesorio(request, prod_id):
         "producto": producto,
         "precio": precio,
         "stock_actual": stock_actual,
-        "stock_disponible": stock_disponible,     # solo sin tallas
-        "en_carrito": en_carrito,                 # solo sin tallas
-        "tallas": tallas,                         # cada talla trae .stock_disponible y .en_carrito
+        "galeria": list(TblProductoImagen.galeria(prod_id)),
+        "ficha": ficha,
+        "stock_disponible": stock_disponible,     # solo sin variantes
+        "en_carrito": en_carrito,                 # solo sin variantes
+        "variantes": variantes,                   # con variantes: cada una trae su stock disponible y lo que hay en el carrito
+        "colores": colores,
+        "tallas": tallas,
         "relacionados": relacionados,
     })
 
@@ -436,15 +816,28 @@ def agregar_a_carrito(request):
 
     prod_id = int(data['prod_id'])
     prod_marca = data.get('prod_marca', '')
-    prod_codigo = data.get('prod_codigo', '')
+    # El JS nuevo envía "prod_tipo"; se acepta también "prod_codigo" por si el navegador conserva el JS anterior en caché
+    prod_tipo = data.get('prod_tipo') or data.get('prod_codigo', '')
     prod_modelo = data.get('prod_modelo', '')
-    prod_tono = data.get('prod_tono', '')
-    prod_imagen = data.get('prod_imagen', '')
-    talla = (data.get('talla') or '').strip()  # código de talla, si aplica
+    variante_id = data.get('variante_id')      # variante elegida (color / talla)
+    talla = (data.get('talla') or '').strip()  # el JS anterior a las variantes enviaba solo la talla
     cantidad = int(data.get('cantidad', 1) or 1)
 
     # 1) Obtener producto y precio/stock desde BD
     producto = get_object_or_404(TblProducto, prod_id=prod_id)
+
+    # Variante elegida: si el producto tiene variantes activas, debe venir una válida
+    variantes_activas = TblProductoVariante.objects.filter(prod=producto, prod_var_estado=True)
+    variante = None
+    if variantes_activas.exists():
+        if variante_id:
+            variante = variantes_activas.filter(pk=variante_id).first()
+        elif talla:
+            variante = variantes_activas.filter(prod_var_color='', prod_var_talla=talla).first()
+        if variante is None:
+            return JsonResponse({'success': False, 'mensaje': 'Elige el color y la talla antes de agregar el producto.'})
+    elif variante_id or talla:
+        return JsonResponse({'success': False, 'mensaje': 'Este producto no maneja variantes.'})
 
     precio = 0.0
     stock_db = 0
@@ -457,20 +850,15 @@ def agregar_a_carrito(request):
         # Si no hay kardex, queda stock_db = 0
         pass
 
-    # Si hay talla, el stock real es el de esa talla
-    if talla:
-        talla_obj = get_object_or_404(
-            TblProductoTalla,
-            prod=producto,
-            prod_talla_codigo=talla
-        )
-        stock_db = int(talla_obj.prod_talla_stock or 0)
+    # Con variante, el stock real es el de esa variante
+    if variante is not None:
+        stock_db = int(variante.prod_var_stock or 0)
 
     # 2) Leer carrito de SESSION
     carrito = request.session.get('carrito', {})
 
-    # clave de item - estructura: "prodId_talla" o "prodId"
-    key = f"{prod_id}_{talla}" if talla else str(prod_id)
+    # clave de item - estructura: "prodId_v<idVariante>" o "prodId" (los ítems antiguos usaban "prodId_talla")
+    key = f"{prod_id}_v{variante.pk}" if variante is not None else str(prod_id)
 
     cantidad_en_carrito = 0
     if key in carrito:
@@ -493,14 +881,15 @@ def agregar_a_carrito(request):
         carrito[key] = {
             'prod_id': prod_id,                  # útil para la vista detalle
             'marca': prod_marca,
-            'codigo': prod_codigo,
+            'codigo': prod_tipo,
             'modelo': prod_modelo,
-            'tono': prod_tono,
             'precio': precio,
-            'imagen': prod_imagen,
+            'imagen': producto.url_miniatura,    # la foto sale del producto, no de lo que mande el navegador
             'stock': stock_db,
             'cantidad': cantidad,
-            'talla': talla
+            'variante_id': variante.pk if variante is not None else None,
+            'color': variante.prod_var_color if variante is not None else '',
+            'talla': variante.prod_var_talla if variante is not None else ''
         }
 
     request.session['carrito'] = carrito
@@ -518,7 +907,7 @@ def agregar_a_carrito(request):
 def _stock_actual_item(item):
     """
     Devuelve el stock actual desde BD para el item del carrito.
-    Si trae talla -> stock por talla. Si no, stock del kardex.
+    Con variante (color/talla) -> stock de esa variante. Si no, stock del kardex.
     """
     prod_id = int(item.get('prod_id', 0) or 0)
     talla = (item.get('talla') or '').strip()
@@ -528,11 +917,16 @@ def _stock_actual_item(item):
     except TblProducto.DoesNotExist:
         return 0
 
-    if talla:
-        talla_obj = TblProductoTalla.objects.filter(
-            prod=producto, prod_talla_codigo=talla
+    variante_id = item.get('variante_id')
+    if variante_id:
+        variante = TblProductoVariante.objects.filter(pk=variante_id, prod=producto).first()
+        return int(variante.prod_var_stock or 0) if variante is not None and variante.prod_var_estado else 0
+
+    if talla:  # ítem de antes de las variantes: solo traía la talla
+        talla_obj = TblProductoVariante.objects.filter(
+            prod=producto, prod_var_color='', prod_var_talla=talla
         ).first()
-        return int(talla_obj.prod_talla_stock or 0) if talla_obj else 0
+        return int(talla_obj.prod_var_stock or 0) if talla_obj else 0
 
     kardex = TblKardex.objects.filter(prod=producto).first()
     return int(kardex.kardex_stock_actual or 0) if kardex else 0
@@ -589,11 +983,13 @@ def _refrescar_precios_carrito(carrito):
     if not prod_ids:
         return False
 
-    precios = dict(
-        TblKardex.objects.filter(prod_id__in=prod_ids).values_list(
+    # prod_id -> (costo, margen). Antes se pasaban tuplas de 3 valores a dict() y fallaba con cualquier ítem en el carrito.
+    precios = {
+        prod_id: (costo, margen)
+        for prod_id, costo, margen in TblKardex.objects.filter(prod_id__in=prod_ids).values_list(
             'prod_id', 'kardex_precio_vigente', 'kardex_porcentaje_utilidad'
         )
-    )
+    }
 
     cambio = False
     for item in carrito.values():
@@ -641,11 +1037,12 @@ def vista_carrito(request):
             'codigo': item.get('codigo'),
             'marca': item.get('marca'),
             'modelo': item.get('modelo'),
-            'tono': item.get('tono'),
+            'color': item.get('color') or None,
             'talla': item.get('talla') or None,
             'precio': precio,
             'cantidad': cantidad,
-            'imagen': item.get('imagen'),
+            # Siempre desde el id del producto: los carritos guardados antes traían solo el nombre del archivo
+            'imagen': reverse('imagen_producto', args=[item.get('prod_id')]) + '?m=1',
             'stock': stock_db,
             'estado': estado,
             'subtotal': subtotal,
@@ -798,28 +1195,19 @@ def factura_set(request: HttpRequest):
         return _bad('Método no permitido', 405)
     data = _json_body(request)
     ruc = (data.get('ruc') or '').strip()
-    razon = (data.get('razon_social') or '').strip()
-    tel = (data.get('telefono') or '').strip()
-    correo = (data.get('correo') or '').strip()
-    direccion = (data.get('direccion') or '').strip()
 
     if not (ruc.isdigit() and len(ruc) == 11):
         return _bad('RUC inválido')
 
-    try:
-        validate_email(correo)
-    except ValidationError:
-        return _bad('Correo inválido')
-
-    if not razon or not tel or not direccion:
-        return _bad('Completa todos los campos')
+    # Razón social y dirección salen siempre de Factiliza, no de lo que mande el navegador (datos fiscales de la factura)
+    datos = _factiliza_ruc(ruc)
+    if datos is None:
+        return _bad('No encontramos ese RUC. Verifica el número o continúa con boleta.')
 
     request.session['factura_tmp'] = {
-        'ruc': ruc,
-        'razon_social': razon,
-        'telefono': tel,
-        'correo': correo,
-        'direccion': direccion,
+        'ruc': datos['ruc'],
+        'razon_social': datos['razon_social'],
+        'direccion': datos['direccion'],
     }
     request.session.modified = True
     return _ok()
@@ -1048,8 +1436,9 @@ def registrar_venta(request):
     if factura_tmp:
         venta.venta_cliente_ruc = factura_tmp['ruc']
         venta.venta_cliente_ruc_razon_social = factura_tmp['razon_social']
-        venta.venta_cliente_ruc_telefono = factura_tmp['telefono']
-        venta.venta_cliente_ruc_correo = factura_tmp['correo']
+        # La factura ya no pide teléfono ni correo propios: se usan los del cliente (las sesiones anteriores aún pueden traerlos)
+        venta.venta_cliente_ruc_telefono = factura_tmp.get('telefono') or cliente.cliente_telefono
+        venta.venta_cliente_ruc_correo = factura_tmp.get('correo') or cliente.cliente_email
         venta.venta_cliente_ruc_direccion = factura_tmp['direccion']
         venta.save()
 
@@ -1071,15 +1460,23 @@ def registrar_venta(request):
     # ---- Crear venta detalle y descontar stock ----
     for item in carrito.values():
         prod_id = item["prod_id"]
-        talla = item.get("talla")
-        
+
         try:
             producto = TblProducto.objects.get(pk=prod_id)
         except TblProducto.DoesNotExist:
             raise ValueError(f"Producto con ID {prod_id} no existe")
-        
+
         cantidad = int(item["cantidad"])
         subtotal_item = float(item["precio"]) * cantidad
+
+        # Variante del ítem (color/talla). Los ítems del carrito anteriores a las variantes solo traían la talla.
+        variante_id = item.get("variante_id")
+        if not variante_id and item.get("talla"):
+            antigua = TblProductoVariante.objects.filter(
+                prod=producto, prod_var_estado=True, prod_var_color='', prod_var_talla=item["talla"]
+            ).first()
+            variante_id = antigua.pk if antigua else None
+        variante = resolver_variante(producto, variante_id, cantidad)
 
         # Crear detalle-venta
         # obtener costo vigente al momento de vender (online)
@@ -1092,6 +1489,7 @@ def registrar_venta(request):
         detventa = TblDetVenta.objects.create(
             venta=venta,
             prod_id=prod_id,
+            prod_var=variante,
             det_venta_cantidad=cantidad,
             det_venta_precio_unitario=float(item['precio']),
             det_venta_subtotal=subtotal_item,
@@ -1106,41 +1504,19 @@ def registrar_venta(request):
         detSalida = TblDetSalida.objects.create(
             salida=salida,
             prod_id=prod_id,
+            prod_var=variante,
             det_salida_cantidad=cantidad,
             det_salida_sub_total=subtotal_item,
             det_salida_precio_salida=precio_salida
         )
 
-        # Llamar al procedimiento almacenado
-        with connection.cursor() as cursor:
-            cursor.callproc("sp_actualizar_kardex", [
-                'SALIDA',
-                prod_id,
-                0,
-                0,
-                cantidad  # cantidad_salida
-            ])
-
-        # Descontar stock si tiene talla o no
-        if talla:
-            try:
-                producto_talla = TblProductoTalla.objects.get(
-                    prod_id=prod_id,
-                    prod_talla_codigo=talla
-                )
-            except TblProductoTalla.DoesNotExist:
-                raise ValueError(f"No existe stock de talla {talla} para producto {producto.prod_nombre}")
-
-            if producto_talla.prod_talla_stock < cantidad:
-                raise ValueError(f"Stock insuficiente para {producto.prod_nombre} talla {talla}")
-
-            producto_talla.prod_talla_stock -= cantidad
-            producto_talla.save()
+        # Contador de la variante (con sp_mover_variante, que valida el stock) y kardex del producto
+        descontar_stock(producto, variante, cantidad, detSalida, fch_act)
 
     # generar PDF / Enviar correo
-    det_venta = TblDetVenta.objects.filter(venta=venta).select_related('prod')
+    det_venta = TblDetVenta.objects.filter(venta=venta).select_related('prod', 'prod_var')
     total_letras = numero_a_letras(venta.venta_total)
-    email_fact_tmp = factura_tmp['correo'] if factura_tmp else None
+    email_fact_tmp = factura_tmp.get('correo') if factura_tmp else None   # solo en sesiones anteriores; el comprobante va al correo del cliente
     det_venta, relleno_altura = preparar_detalle_pdf(venta, det_venta)
     context = {
         'venta': venta,
@@ -1199,7 +1575,7 @@ def crear_preferencia(request):
             for producto in carrito.values():
                 items.append({
                     "title": producto["codigo"],
-                    "description": f"{producto['marca']} {producto['modelo']} {producto['tono']}",
+                    "description": " ".join(x for x in (producto['marca'], producto['modelo'], producto.get('color'), producto.get('talla')) if x),
                     "quantity": int(producto["cantidad"]),
                     "unit_price": float(producto["precio"]),
                     "currency_id": "PEN"

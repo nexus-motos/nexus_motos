@@ -1,0 +1,189 @@
+/* Tarjetas de totales */
+.mov-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.8rem;
+}
+
+.mov-kpi {
+    padding: 1rem 1.25rem;
+    border: 1px solid #e3e8f4;
+    border-left: 4px solid #3d52ff;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(61, 82, 255, .07);
+}
+
+.mov-kpi:has(.salida) { border-left-color: #ef4444; }
+.mov-kpi:has(.entrada) { border-left-color: #22c55e; }
+
+.mov-kpi-titulo {
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.mov-kpi-valor {
+    font-size: 2.1rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.mov-kpi-valor.entrada { color: #16a34a; }
+.mov-kpi-valor.salida { color: #dc2626; }
+
+/* Barra con el nombre del producto */
+.mov-producto-titulo {
+    background: linear-gradient(90deg, #3d52ff, #6577ff);
+    color: #fff;
+    font-weight: 600;
+    padding: .6rem 1rem;
+    margin: 1.8rem 0 .8rem;
+    font-size: 1.05rem;
+    border-radius: 8px;
+}
+
+/* Cada movimiento como tarjeta */
+.tabla-mov {
+    border-collapse: separate !important;
+    border-spacing: 0 .7rem;
+    border: 0 !important;
+}
+
+.tabla-mov thead { display: none; }
+
+.tabla-mov tbody tr { transition: transform .15s ease; }
+
+.tabla-mov tbody tr:hover { transform: translateY(-1px); }
+
+.tabla-mov tbody td {
+    border: 0 !important;
+    border-top: 1px solid #e3e8f4 !important;
+    border-bottom: 1px solid #e3e8f4 !important;
+    background: #fff;
+    padding: 1rem .8rem;
+    vertical-align: middle;
+    font-size: .95rem;
+    line-height: 1.3;
+    color: #1e293b;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .05);
+}
+
+.tabla-mov tbody tr:hover td { background: #f8faff; }
+
+.tabla-mov tbody td:first-child {
+    border-left: 1px solid #e3e8f4 !important;
+    border-radius: 10px 0 0 10px;
+    text-align: center;
+}
+
+.tabla-mov tbody td:last-child {
+    border-right: 1px solid #e3e8f4 !important;
+    border-radius: 0 10px 10px 0;
+    text-align: center;
+}
+
+.mov-badge {
+    display: inline-block;
+    padding: .2rem .9rem;
+    border-radius: 999px;
+    font-size: .9rem;
+    font-weight: 600;
+    margin-bottom: .35rem;
+}
+
+.mov-badge.entrada { background: #dcfce7; color: #166534; }
+.mov-badge.salida { background: #fee2e2; color: #991b1b; }
+
+.mov-fecha { font-size: .9rem; color: #475569; }
+
+.mov-sub {
+    display: block;
+    font-size: .85rem;
+    color: #64748b;
+}
+
+.mov-prod-tipo {
+    display: block;
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.mov-cambio,
+.mov-saldo,
+.mov-referencia,
+.mov-monto,
+.mov-numdoc {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.mov-cambio.entrada { color: #16a34a; }
+.mov-cambio.salida { color: #dc2626; }
+
+/* "Compra" / "Venta" debajo del precio */
+.mov-tipo-doc {
+    display: block;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.mov-tipo-doc.entrada { color: #16a34a; }
+.mov-tipo-doc.salida { color: #dc2626; }
+
+/* Las etiquetas y las insignias no se pasan a mayúsculas (mayusculas_tablas.css solo afecta a los datos) */
+.table.tabla-mov tbody td .mov-sub,
+.table.tabla-mov tbody td .mov-badge,
+.table.tabla-mov tbody td .mov-tipo-doc {
+    text-transform: none;
+}
+
+/* Historial de precios */
+.mov-vigente {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #16a34a;
+    text-transform: uppercase;
+}
+
+.mov-precio {
+    display: inline-block;
+    min-width: 7rem;
+    padding: .2rem .9rem;
+    border-radius: 8px;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.mov-precio.vigente { background: #dcfce7; color: #166534; }
+.mov-precio.anterior { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+.mov-precio.sin-stock { background: #f1f5f9; color: #64748b; font-weight: 600; }
+
+/* Controles de DataTables más discretos */
+#tabla_resultado .dt-buttons .btn {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+    color: #3d52ff;
+    font-weight: 500;
+}
+
+#tabla_resultado .dt-buttons .btn:hover {
+    background: #3d52ff;
+    color: #fff;
+}
+
+#tabla_resultado .dataTables_filter label,
+#tabla_resultado .dataTables_info {
+    color: #64748b;
+    font-size: .9rem;
+}
+
+@media (max-width: 768px) {
+    .tabla-mov tbody td { padding: .7rem .5rem; font-size: .85rem; }
+    .mov-cambio, .mov-saldo, .mov-referencia, .mov-monto, .mov-numdoc { font-size: 1rem; }
+}

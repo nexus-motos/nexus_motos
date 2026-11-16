@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-<!-- <link rel="stylesheet" href="{% static 'tienda/css/detalle_usuario_estilos.css' %}">  -->
+<!-- Mismo estilo que "Detalle de proveedor": ficha con avatar y secciones -->
 {% endblock %} 
 
 {% block content %}
@@ -25,15 +25,49 @@
             </div>
             <div class="card-body">
                 <div class="row">
-                    <div class="col-md-6 col-12 mb-4">
-                        <h3>{{ usuario.usuario_nombre}} {{usuario.usuario_paterno}} {{ usuario.usuario_materno}}</h3>
-                        <p><strong>Tipo de documento:</strong> {{ usuario.usuario_tipodocumento }}</p>
-                        <p><strong>Número de documento:</strong> {{ usuario.usuario_nrodocumento }}</p>
-                        <p><strong>Fecha de nacimiento:</strong> {{ usuario.usuario_fechanac|date:"d/m/Y" }}</p>
-                        <p><strong>Email:</strong> {{ usuario.usuario_email }}</p>
-                        <p><strong>Sexo:</strong> {{ usuario.usuario_sexo }}</p>
-                        <p><strong>Tipo usuario:</strong> {{ usuario.tipo_usuario }}</p>
-                        <p><strong>Cargo:</strong> {{ usuario.cargo }}</p>
+                    <div class="col-12 mb-4">
+                        <div class="d-flex align-items-center flex-wrap gap-3 p-3 rounded bg-lighter">
+                            <div class="avatar avatar-lg">
+                                <span class="avatar-initial rounded-circle bg-label-primary">{{ usuario.usuario_nombre|slice:":1" }}{{ usuario.usuario_paterno|slice:":1" }}</span>
+                            </div>
+                            <div>
+                                <h4 class="mb-1">{{ usuario.usuario_nombre }} {{ usuario.usuario_paterno }} {{ usuario.usuario_materno }}</h4>
+                                <span class="badge bg-label-primary me-1">{{ usuario.cargo }}</span>
+                                <span class="badge bg-label-secondary me-1">{{ usuario.tipo_usuario }}</span>
+                                {% if usuario.is_active %}
+                                <span class="badge bg-label-success">Activo</span>
+                                {% else %}
+                                <span class="badge bg-label-danger">Inactivo</span>
+                                {% endif %}
+                            </div>
+                            {% if usuario.tipo_usuario.tipo_usuario_descrip|lower != 'cliente' %}
+                            <div class="ms-auto">
+                                <a href="{% url 'editar_usuario' usuario.id %}" class="btn btn-outline-success">
+                                    <i class="bx bx-pencil me-1"></i> Editar
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 mb-4">
+                        <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-id-card me-1"></i> Datos personales</h6>
+                        <ul class="list-unstyled mb-0">
+                            <li class="mb-3"><small class="text-muted d-block">Tipo de documento</small><span class="fw-semibold">{{ usuario.usuario_tipodocumento|default:"-" }}</span></li>
+                            <li class="mb-3"><small class="text-muted d-block">Número de documento</small><span class="fw-semibold">{{ usuario.usuario_nrodocumento|default:"-" }}</span></li>
+                            <li class="mb-3"><small class="text-muted d-block">Fecha de nacimiento</small><span class="fw-semibold">{{ usuario.usuario_fechanac|date:"d/m/Y"|default:"-" }}</span></li>
+                            <li><small class="text-muted d-block">Sexo</small><span class="fw-semibold">{{ usuario.usuario_sexo|default:"-" }}</span></li>
+                        </ul>
+                    </div>
+
+                    <div class="col-md-6 mb-4">
+                        <h6 class="text-uppercase text-muted mb-3"><i class="bx bx-user-circle me-1"></i> Cuenta y contacto</h6>
+                        <ul class="list-unstyled mb-0">
+                            <li class="mb-3"><small class="text-muted d-block">Nombre de usuario</small><span class="fw-semibold">{{ usuario.username }}</span></li>
+                            <li class="mb-3"><small class="text-muted d-block">Correo electrónico</small><span class="fw-semibold">{% if usuario.usuario_email %}<a href="mailto:{{ usuario.usuario_email }}">{{ usuario.usuario_email }}</a>{% else %}-{% endif %}</span></li>
+                            <li class="mb-3"><small class="text-muted d-block">Dirección</small><span class="fw-semibold">{{ usuario.usuario_direccion|default:"-" }}</span></li>
+                            <li><small class="text-muted d-block">Tipo de usuario</small><span class="fw-semibold">{{ usuario.tipo_usuario }}</span></li>
+                        </ul>
                     </div>
                 </div>
             </div>

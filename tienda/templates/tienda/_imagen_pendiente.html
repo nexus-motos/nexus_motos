@@ -1,0 +1,5 @@
+{# Imagen elegida en un intento rechazado: el navegador vacía el campo de archivo, así que se conserva en el servidor (ver views._guardar_imagen_pendiente) #}
+{% if form.imagen_pendiente_token %}
+<input type="hidden" name="imagen_pendiente" value="{{ form.imagen_pendiente_token }}">
+<small class="text-success d-block mt-1"><i class="bx bx-check-circle"></i> Imagen conservada: <strong>{{ form.imagen_pendiente_nombre }}</strong>. Elige otra solo si quieres cambiarla.</small>
+{% endif %}
