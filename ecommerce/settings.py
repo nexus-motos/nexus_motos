@@ -219,9 +219,13 @@ IMAP_COPY_TO_SENT = os.getenv("IMAP_COPY_TO_SENT", "false").lower() == "true"
 IMAP_TIMEOUT = int(os.getenv("IMAP_TIMEOUT", "10"))
 
 
-# Mercado Pago
-MP_PUBLIC_KEY = "APP_USR-bbfae35d-52ee-4eb5-86ce-4eaa648b3b61"
-MP_ACCESS_TOKEN = "APP_USR-6276524074281406-092719-873a45ceee13cc518c65a56389991184-2633352678"
+# Mercado Pago. Las claves reales se cargan como variables de entorno (Railway);
+# no escribirlas aqui. Sin variable cae a las claves actuales para no romper nada.
+MP_PUBLIC_KEY = os.environ.get("MP_PUBLIC_KEY", "APP_USR-bbfae35d-52ee-4eb5-86ce-4eaa648b3b61")
+MP_ACCESS_TOKEN = os.environ.get(
+    "MP_ACCESS_TOKEN",
+    "APP_USR-6276524074281406-092719-873a45ceee13cc518c65a56389991184-2633352678",
+)
 
 # Factiliza (consulta DNI / RUC). En Railway no existe la variable -> usa el default.
 FACTILIZA_TOKEN = os.environ.get(

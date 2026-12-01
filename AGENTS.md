@@ -25,6 +25,8 @@ venv/bin/python manage.py runserver
 
 `local.env` no se carga solo: `settings.py` lee `DEBUG` con `decouple` (que sí lee `.env`), pero las `DB_*` las lee con `os.environ`, que exige exportar.
 
+**Mercado Pago:** `MP_PUBLIC_KEY` y `MP_ACCESS_TOKEN` también se leen con `os.environ` (sin variable caen a las claves que había en el código). **Las claves reales de cobro van solo como variables en Railway; nunca escribirlas en `settings.py`** (el repositorio es el de producción). Para pruebas locales con otras claves, defínelas en `local.env` (gitignored). Las dos claves deben ser de la misma aplicación de Mercado Pago.
+
 Node.js (v24, LTS) está instalado con nvm en `~/.nvm`. Como el shell del agente no carga `~/.bashrc`, antes de usarlo hay que cargar nvm:
 
 ```bash
