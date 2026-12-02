@@ -425,7 +425,19 @@ function actualizarEstadoPassword() {
   el.className = 'form-text ' + clase;
 }
 
-function avisarYRecargar(titulo, texto) {
+// Cierra la ventana de cuenta y espera a que termine de cerrarse (con respaldo por si el evento no llega)
+function cerrarModalCuenta() {
+  return new Promise((resolve) => {
+    if (!modalCuenta || !modalCuentaEl.classList.contains('show')) return resolve();
+    modalCuentaEl.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
+    modalCuenta.hide();
+    setTimeout(resolve, 800);
+  });
+}
+
+// Tras entrar o crear la cuenta: se cierra la ventana, se avisa y se recarga el carrito (ya con la sesión iniciada)
+async function avisarYRecargar(titulo, texto) {
+  await cerrarModalCuenta();
   return Swal.fire({
     title: titulo, text: texto, icon: 'success', confirmButtonText: 'Continuar',
     allowOutsideClick: false, allowEscapeKey: false

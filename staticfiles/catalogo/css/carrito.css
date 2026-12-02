@@ -38,5 +38,8 @@
     text-align: center;
 }
 
+/* Los modales del tema usan z-index 1090 y SweetAlert 1060: los avisos quedaban detrás de la ventana abierta */
+.swal2-container { z-index: 2000 !important; }
+
 .input-readonly { background: #f8f9fa; pointer-events: none; }
 .is-invalid { border-color: #dc3545 !important; }
