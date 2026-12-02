@@ -647,7 +647,7 @@ def lista_usuarios(request):
     # Empleados (con cargo) y clientes (tienda online) se muestran por separado
     usuarios = TblUsuario.objects.select_related('tipo_usuario', 'cargo')
     empleados = usuarios.exclude(tipo_usuario__tipo_usuario_descrip__iexact='cliente')
-    clientes = usuarios.filter(tipo_usuario__tipo_usuario_descrip__iexact='cliente')
+    clientes = usuarios.filter(tipo_usuario__tipo_usuario_descrip__iexact='cliente').select_related('tblcliente')
 
     context = {
         'breadcrumbs': [['Usuarios', '']],
@@ -2329,26 +2329,52 @@ def agregar_cliente(request):
 @requiere('ventas')
 def editar_cliente(request, clien_id):
     cliente = get_object_or_404(TblCliente, cliente_id = clien_id)
+    # Se abre desde Clientes (Ventas) o desde la pestaña Clientes de Configuración → Usuarios (?origen=usuarios):
+    # solo cambian la navegación y a dónde se vuelve; el formulario es el mismo
+    desde_usuarios = request.GET.get('origen') == 'usuarios'
+    volver = 'lista_usuarios' if desde_usuarios else 'lista_clientes'
+
     if request.method == 'POST':
         form = ClienteForm(request.POST, instance=cliente)
 
         if form.is_valid():
-            cliente.save()
-            return redirect('lista_clientes')
-            
+            with transaction.atomic():
+                cliente = form.save()
+                _sincronizar_usuario_cliente(cliente)
+            return redirect(volver)
+
         else:
             print(form.errors)
     else:
         form = ClienteForm(instance=cliente)
 
     context = {
-        'breadcrumbs': [['Clientes','/lista_clientes/'],['Edición de cliente','']],
-        'menu_padre': 'ventas',
-        'menu_hijo': 'clientes',
+        'breadcrumbs': [['Usuarios','/lista_usuarios/'],['Edición de cliente','']] if desde_usuarios
+                       else [['Clientes','/lista_clientes/'],['Edición de cliente','']],
+        'menu_padre': 'accesos' if desde_usuarios else 'ventas',
+        'menu_hijo': 'usuarios' if desde_usuarios else 'clientes',
         'form': form,
         'cliente': cliente,
+        'volver_url': reverse(volver),
     }
     return render(request, 'tienda/editar_cliente.html', context)
+
+
+def _sincronizar_usuario_cliente(cliente):
+    """Copia a la cuenta de acceso (TblUsuario) los datos que se editaron en el cliente: la lista de Usuarios y la recuperación
+    de la cuenta (`recuperar_cuenta` busca por usuario_email) leen esos campos. El documento no se toca: es el usuario de acceso."""
+    usuario = cliente.usuario
+    if usuario is None:
+        return
+    usuario.usuario_nombre = cliente.cliente_nombre
+    usuario.usuario_paterno = cliente.cliente_paterno
+    usuario.usuario_materno = cliente.cliente_materno
+    usuario.usuario_fechanac = cliente.cliente_fechanac
+    usuario.usuario_sexo = cliente.cliente_sexo or usuario.usuario_sexo
+    usuario.usuario_direccion = cliente.cliente_direccion or usuario.usuario_direccion
+    usuario.usuario_email = cliente.cliente_email or usuario.usuario_email
+    usuario.save(update_fields=['usuario_nombre', 'usuario_paterno', 'usuario_materno', 'usuario_fechanac',
+                                'usuario_sexo', 'usuario_direccion', 'usuario_email'])
 
 @requiere('ventas')
 def detalle_cliente(request, clien_id):

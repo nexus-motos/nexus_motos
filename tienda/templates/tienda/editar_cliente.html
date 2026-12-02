@@ -15,7 +15,7 @@
                 <div class="card-title-elements ms-auto">
                     <div class="row">
                         <div class="gap-2 col-lg-12 text-end">
-                            <a href="{% url 'lista_clientes' %}" class="btn btn-secondary">
+                            <a href="{{ volver_url }}" class="btn btn-secondary">
                                 <span class="tf-icon bx bx-left-arrow-alt bx-18px me-1"></span> Regresar
                             </a>
                         </div>
@@ -43,7 +43,9 @@
                                     </div>
                                 {% endif %}
                                 <div class="col-md-6">{{ form.cliente_tipodocumento.label_tag }}{{ form.cliente_tipodocumento }}</div>
-                                <div class="col-md-6">{{ form.cliente_nrodocumento.label_tag }}{{ form.cliente_nrodocumento }}</div>
+                                <div class="col-md-6">{{ form.cliente_nrodocumento.label_tag }}{{ form.cliente_nrodocumento }}
+                                    {% if form.cliente_nrodocumento.help_text %}<small class="text-muted">{{ form.cliente_nrodocumento.help_text }}</small>{% endif %}
+                                </div>
                                 <div class="col-md-6">{{ form.cliente_nombre.label_tag }}{{ form.cliente_nombre }}</div>
                                 <div class="col-md-6">{{ form.cliente_paterno.label_tag }}{{ form.cliente_paterno }}</div>
                                 <div class="col-md-6">{{ form.cliente_materno.label_tag }}{{ form.cliente_materno }}</div>

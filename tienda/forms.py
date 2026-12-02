@@ -1,5 +1,6 @@
 # from django.forms import ModelForm
 from django import forms
+from django.db.models import Q
 from .models import TblUsuario, TblTipoUsuario,TblCargo, TblProducto, TblProveedor,TblCliente, TblEntrada, TblOpcion
 from .variantes import ErrorVariantes, validar_seleccion, sincronizar_variantes, colores_disponibles, tallas_disponibles, seleccion_actual  # variantes: color / talla (Fase 1)
 from django.contrib.auth.hashers import make_password
@@ -613,4 +614,42 @@ class ClienteForm(forms.ModelForm):
             'cliente_email': forms.TextInput(attrs={'class': 'form-control'}),
             'cliente_sexo': forms.Select(choices=SEXO, attrs={'class': 'form-control'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # El documento de un cliente con cuenta es su usuario de acceso (y está ligado a sus compras): no se edita.
+        # Un campo deshabilitado ignora lo que llegue por POST y conserva el valor guardado.
+        if self.instance and self.instance.pk and self.instance.usuario_id:
+            for campo in ('cliente_tipodocumento', 'cliente_nrodocumento'):
+                self.fields[campo].disabled = True
+            self.fields['cliente_nrodocumento'].help_text = 'El documento es el usuario de acceso del cliente y no se puede cambiar.'
+
+    def _repetido_en_otra_cuenta(self, campo_cliente, campos_usuario, valor):
+        """True si el valor ya lo tiene otro cliente u otra cuenta de usuario (se excluye la propia)."""
+        otros = TblCliente.objects.filter(**{f'{campo_cliente}__iexact': valor}).exclude(pk=self.instance.pk)
+        if otros.exists():
+            return True
+        if not campos_usuario:
+            return False
+        filtro = Q()
+        for c in campos_usuario:
+            filtro |= Q(**{f'{c}__iexact': valor})
+        return TblUsuario.objects.filter(filtro).exclude(pk=self.instance.usuario_id).exists()
+
+    def clean_cliente_email(self):
+        """Al editar, un correo nuevo no puede ser de otra cuenta (un correo repetido rompe `recuperar_cuenta`). Solo se revisa si
+        cambió, para no bloquear por duplicados antiguos al editar otros datos."""
+        correo = (self.cleaned_data.get('cliente_email') or '').strip()
+        if self.instance.pk and correo and 'cliente_email' in self.changed_data \
+                and self._repetido_en_otra_cuenta('cliente_email', ('usuario_email', 'email'), correo):
+            raise forms.ValidationError('Este correo ya está registrado con otra cuenta.')
+        return correo
+
+    def clean_cliente_telefono(self):
+        """Al editar, un teléfono nuevo no puede ser de otro cliente (solo si cambió, por los duplicados antiguos)."""
+        telefono = (self.cleaned_data.get('cliente_telefono') or '').strip()
+        if self.instance.pk and telefono and 'cliente_telefono' in self.changed_data \
+                and self._repetido_en_otra_cuenta('cliente_telefono', (), telefono):
+            raise forms.ValidationError('Este teléfono ya está registrado con otra cuenta.')
+        return telefono
 

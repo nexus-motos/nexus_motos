@@ -99,7 +99,7 @@
                         </div>
                     </div>
 
-                    {# Clientes de la tienda online: sin tipo ni cargo (son siempre Cliente / Sin_cargo) y sin "Editar" (administran su perfil en la tienda) #}
+                    {# Clientes de la tienda online: sin tipo ni cargo (son siempre Cliente / Sin_cargo). "Editar" abre la edición del cliente (editar_cliente), que mantiene sincronizada su cuenta de acceso #}
                     <div class="col-12 mb-4 order-0 d-none" id="grupo-clientes">
                         <div class="table-responsive">
                             <table id="clientes-table" class="table tabla-mov w-100">
@@ -143,6 +143,9 @@
                                         </td>
                                         <td>
                                             <a href="{% url 'detalle_usuario' usuario.id %}" class="btn btn-sm btn-icon btn-outline-primary" title="Ver"><i class="bx bx-show"></i></a>
+                                            {% if usuario.is_active and usuario.tblcliente %}
+                                            <a href="{% url 'editar_cliente' usuario.tblcliente.cliente_id %}?origen=usuarios" class="btn btn-sm btn-icon btn-outline-success" title="Editar"><i class="bx bx-pencil"></i></a>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
