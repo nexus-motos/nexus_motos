@@ -689,6 +689,11 @@ class TblVenta(models.Model):
     venta_anulada_motivo = models.CharField(max_length=200, blank=True, null=True)
     venta_online = models.BooleanField(default=False)
     venta_online_entregado = models.BooleanField(default=False)
+    # Venta online con Mercado Pago (sql/venta_pago_mp.sql). venta_pago_id es único: un pago = una venta.
+    # La comisión se guarda SIN IGV (la utilidad neta la resta); su IGV es crédito fiscal y no reduce la utilidad.
+    venta_pago_id = models.CharField(max_length=30, unique=True, blank=True, null=True)
+    venta_comision = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    venta_comision_igv = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
     cliente = models.ForeignKey(TblCliente, models.DO_NOTHING)
     usuario = models.ForeignKey(TblUsuario, models.DO_NOTHING)
     metodo_pago = models.ForeignKey(TblMetodoPago, models.DO_NOTHING)

@@ -227,6 +227,11 @@ MP_ACCESS_TOKEN = os.environ.get(
     "APP_USR-6276524074281406-092719-873a45ceee13cc518c65a56389991184-2633352678",
 )
 
+# Tarifa de respaldo de Mercado Pago (3.49% + S/ 1.00, mas IGV): solo se usa para ESTIMAR la comision
+# cuando el pago no trae fee_details. Normalmente se guarda la comision real que informa Mercado Pago.
+MP_COMISION_PORCENTAJE = 3.49
+MP_COMISION_FIJA = 1.00
+
 # Factiliza (consulta DNI / RUC). En Railway no existe la variable -> usa el default.
 FACTILIZA_TOKEN = os.environ.get(
     "FACTILIZA_TOKEN",

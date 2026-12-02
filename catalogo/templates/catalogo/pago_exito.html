@@ -16,6 +16,19 @@
             <p><strong>Total:</strong> S/. {{ venta.venta_total|floatformat:2 }}</p>
         {% endif %}
 
+        {% if not correo_enviado %}
+            <div class="alert alert-warning d-inline-block text-start mt-2">
+                No pudimos enviar el correo con tu comprobante. Tu compra y tu pago están registrados:
+                guarda el número de documento{% if venta %} <strong>{{ venta.venta_nro_documento }}</strong>{% endif %}.
+                {% if password_nuevo %}
+                    <hr class="my-2">
+                    Tus datos de acceso (anótalos, no se volverán a mostrar):<br>
+                    Usuario: <strong>{{ cliente_doc }}</strong> &middot; Contraseña: <strong>{{ password_nuevo }}</strong>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <br>
         <a href="{% url 'inicio' %}" class="btn btn-primary mt-3">Volver al inicio</a>
     </div>
 </div>

@@ -100,7 +100,7 @@ def _kpis_rango(start_dt, end_dt):
     """KPIs de ventas/utilidad/compras entre [start_dt, end_dt)."""
     ventas_agg = TblVenta.objects.filter(
         venta_fecha_venta__gte=start_dt, venta_fecha_venta__lt=end_dt, venta_eliminado=False
-    ).aggregate(monto=Sum("venta_total"), cantidad=Count("venta_id"))
+    ).aggregate(monto=Sum("venta_total"), cantidad=Count("venta_id"), comision=Sum("venta_comision"))
     ventas_monto = float(ventas_agg["monto"] or 0)
     ventas_cantidad = ventas_agg["cantidad"] or 0
 
@@ -112,7 +112,9 @@ def _kpis_rango(start_dt, end_dt):
     )
     ingreso = float(util_agg['ingreso'] or 0)
     costo = float(util_agg['costo'] or 0)
-    utilidad = ingreso / float(IGV_FACTOR) - costo  # el costo del kardex ya es sin IGV
+    # Utilidad NETA: el costo del kardex ya es sin IGV y se resta la comisión de la pasarela (sin IGV: el IGV de
+    # la comisión es crédito fiscal). Las ventas de tienda no tienen comisión (NULL = 0).
+    utilidad = ingreso / float(IGV_FACTOR) - costo - float(ventas_agg["comision"] or 0)
 
     compras = float(TblEntrada.objects.filter(
         entrada_fecha__gte=start_dt, entrada_fecha__lt=end_dt, entrada_anulada=False
@@ -151,11 +153,12 @@ def _serie_ventas_utilidad(start_date, end_date, start_dt, end_dt):
 
     ventas_qs = TblVenta.objects.filter(
         venta_fecha_venta__gte=start_dt, venta_fecha_venta__lt=end_dt, venta_eliminado=False
-    ).only("venta_id", "venta_fecha_venta", "venta_total")
+    ).only("venta_id", "venta_fecha_venta", "venta_total", "venta_comision")
     for v in ventas_qs:
         key = bucket_key(v.venta_fecha_venta)
         if key in buckets:
             buckets[key]["ventas"] += float(v.venta_total)
+            buckets[key]["utilidad"] -= float(v.venta_comision or 0)   # utilidad neta: resta la comisión de la pasarela
 
     det_qs = TblDetVenta.objects.filter(
         venta__venta_fecha_venta__gte=start_dt, venta__venta_fecha_venta__lt=end_dt, venta__venta_eliminado=False

@@ -34,6 +34,9 @@ import os
 import json
 import traceback
 import mercadopago
+import uuid
+from decimal import Decimal
+from django.db import IntegrityError
 import io
 import smtplib
 import base64
@@ -1345,8 +1348,9 @@ def numero_a_letras(numero):
 
 
 @transaction.atomic
-def registrar_venta(request):
-    
+def registrar_venta(request, pago=None):
+    """Registra la venta online. `pago` (dict de verificar_pago_mp) trae el id del pago y la comisión real
+    de Mercado Pago, que se guardan en la venta (venta_pago_id es único: un pago = una venta)."""
     carrito = request.session.get('carrito', [])
 
     # Última barrera: el precio se cobra siempre el vigente del kardex
@@ -1356,7 +1360,6 @@ def registrar_venta(request):
 
     cliente_id = request.session.get('cliente_id')
     factura_tmp = request.session.get('factura_tmp')
-    cliente_new_pwd = request.session.get('cliente_nuevo_pwd')
 
     if not carrito:
         raise ValueError("El carrito está vacío, no se puede registrar la venta")
@@ -1416,8 +1419,18 @@ def registrar_venta(request):
     if usuario_id is None:
         raise ValueError("No se encontró vendedor registrado")
 
+    # Comisión de Mercado Pago: informa el monto CON IGV; sin IGV = monto / 1.18 y el IGV es crédito fiscal
+    comision_sin_igv = comision_igv = pago_id = None
+    if pago:
+        pago_id = str(pago['id'])
+        comision_sin_igv = (pago['comision'] / Decimal('1.18')).quantize(Decimal('0.01'))
+        comision_igv = pago['comision'].quantize(Decimal('0.01')) - comision_sin_igv
+
     # ---- Crear venta ----
     venta = TblVenta.objects.create(
+        venta_pago_id=pago_id,
+        venta_comision=comision_sin_igv,
+        venta_comision_igv=comision_igv,
         venta_fecha_venta=fch_act,
         venta_tipo_comprobante=tipo_comprobante,
         venta_nro_documento=nro_documento,
@@ -1513,10 +1526,15 @@ def registrar_venta(request):
         # Contador de la variante (con sp_mover_variante, que valida el stock) y kardex del producto
         descontar_stock(producto, variante, cantidad, detSalida, fch_act)
 
-    # generar PDF / Enviar correo
+    # El comprobante por correo se envía FUERA de esta transacción (ver enviar_comprobante_venta):
+    # si Brevo falla no debe deshacerse una venta que ya se cobró.
+    return venta
+
+
+def enviar_comprobante_venta(venta, cliente, cliente_new_pwd=None, email_fact_tmp=None):
+    """Genera el PDF del comprobante y lo envía por correo. Lanza excepción si algo falla."""
     det_venta = TblDetVenta.objects.filter(venta=venta).select_related('prod', 'prod_var')
     total_letras = numero_a_letras(venta.venta_total)
-    email_fact_tmp = factura_tmp.get('correo') if factura_tmp else None   # solo en sesiones anteriores; el comprobante va al correo del cliente
     det_venta, relleno_altura = preparar_detalle_pdf(venta, det_venta)
     context = {
         'venta': venta,
@@ -1557,8 +1575,6 @@ def registrar_venta(request):
     else:
         raise ValueError("Error al generar el PDF")
 
-    return venta
-
 
 def crear_preferencia(request):
     if request.method == "POST":
@@ -1581,20 +1597,30 @@ def crear_preferencia(request):
                     "currency_id": "PEN"
                 })
 
-            
+            # Atar el pago a este carrito: el token viaja como external_reference y el total queda en la sesión.
+            # Al volver, pago_exito exige que el pago traiga el mismo token y el mismo monto.
+            total_carrito = sum(Decimal(str(i["unit_price"])) * i["quantity"] for i in items)
+            ref = uuid.uuid4().hex
+            request.session["mp_pref"] = {"ref": ref, "total": str(total_carrito)}
+            request.session.modified = True
+
             preference_data = {
                 "items": items,
+                "external_reference": ref,
                 "back_urls": {
                     "success": request.build_absolute_uri(reverse("pago_exito")),
                     "failure": request.build_absolute_uri(reverse("pago_error")),
                     "pending": request.build_absolute_uri(reverse("pago_pendiente"))
                 },
-                "auto_return": "approved",
                 "payment_methods": {
                     "installments": 1 #,  # Solo 1 cuota
                     #"excluded_payment_types": [{"id": "ticket"}]  # Excluir pagos en efectivo
                 }
             }
+            # auto_return no funciona con URLs locales (Mercado Pago lo rechaza con localhost)
+            host = request.get_host().split(":")[0]
+            if host not in ("localhost", "127.0.0.1", "0.0.0.0") and not host.endswith(".local"):
+                preference_data["auto_return"] = "approved"
 
             preference_response = sdk.preference().create(preference_data)
             #print("RESPUESTA MP:", preference_response)  # Para debug en consola
@@ -1611,26 +1637,125 @@ def crear_preferencia(request):
             traceback.print_exc()
             return JsonResponse({"error": str(e)}, status=500)
     
+def verificar_pago_mp(payment_id):
+    """Consulta el pago a Mercado Pago (solo ve pagos de nuestra cuenta) y devuelve lo que necesita la venta.
+    `comision` es lo que cobra Mercado Pago CON IGV (fee_details); si el pago no la trae se estima con la tarifa
+    de settings (MP_COMISION_*) y `comision_estimada` queda en True."""
+    sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
+    r = sdk.payment().get(int(payment_id))
+    if r.get("status") != 200:
+        raise ValueError(f"Mercado Pago no devolvió el pago {payment_id} (HTTP {r.get('status')})")
+    p = r["response"]
+    monto = Decimal(str(p.get("transaction_amount") or 0))
+    comision = sum(
+        (Decimal(str(f.get("amount") or 0)) for f in (p.get("fee_details") or []) if f.get("fee_payer") == "collector"),
+        Decimal("0"),
+    )
+    estimada = False
+    if comision <= 0 and p.get("status") == "approved":
+        estimada = True
+        comision = (monto * Decimal(str(settings.MP_COMISION_PORCENTAJE)) / 100 + Decimal(str(settings.MP_COMISION_FIJA))) * Decimal("1.18")
+        print(f"AVISO: el pago {payment_id} no trae fee_details; comisión estimada {comision:.2f}")
+    return {
+        "id": str(p.get("id")),
+        "status": p.get("status"),
+        "currency": p.get("currency_id"),
+        "monto": monto,
+        "ref": p.get("external_reference"),
+        "comision": comision.quantize(Decimal("0.01")),
+        "comision_estimada": estimada,
+    }
+
+
+def _error_pago(request, mensaje):
+    return render(request, "catalogo/pago_error.html", {"error": mensaje})
+
+
 def pago_exito(request):
+    # La venta solo se registra con un pago APROBADO en Mercado Pago, que corresponda a este carrito y
+    # que no se haya usado antes. Abrir esta URL a mano (sin pago) no registra nada.
+    payment_id = str(request.GET.get("payment_id") or request.GET.get("collection_id") or "")
+    if not payment_id.isdigit():
+        return _error_pago(request, "No recibimos la confirmación del pago de Mercado Pago.")
+
+    # Un pago ya registrado no se vuelve a registrar (recarga de la página, segunda pestaña)
+    existente = TblVenta.objects.filter(venta_pago_id=payment_id).first()
+    if existente:
+        return render(request, "catalogo/pago_exito.html", {"venta": existente, "correo_enviado": True})
+
+    aviso_pago = f" Si te cobraron, guarda el N° de pago {payment_id} y comunícate con nosotros."
     try:
-        venta = registrar_venta(request)
+        pago = verificar_pago_mp(payment_id)
+    except Exception as e:
+        print("Error verificando pago MP:", e)
+        return _error_pago(request, "No pudimos confirmar tu pago con Mercado Pago." + aviso_pago)
+
+    if pago["status"] in ("pending", "in_process", "authorized"):
+        return redirect("pago_pendiente")
+    if pago["status"] != "approved":
+        return _error_pago(request, "El pago no fue aprobado.")
+
+    pref = request.session.get("mp_pref") or {}
+    carrito = request.session.get("carrito") or {}
+    total_pref = Decimal(pref.get("total", "0"))
+    total_carrito = sum((Decimal(str(i["precio"])) * int(i["cantidad"]) for i in carrito.values()), Decimal("0"))
+    if (
+        not pref
+        or pago["ref"] != pref.get("ref")
+        or pago["currency"] != "PEN"
+        or abs(pago["monto"] - total_pref) > Decimal("0.01")
+        or abs(total_carrito - total_pref) > Decimal("0.01")
+    ):
+        print(f"Pago {payment_id} no coincide con el carrito: pago={pago['monto']} pref={total_pref} carrito={total_carrito}")
+        return _error_pago(request, "El pago no coincide con el carrito de esta sesión." + aviso_pago)
+
+    try:
+        # Datos de la sesión que el comprobante necesita (antes de limpiarla)
+        cliente_id = request.session.get('cliente_id')
+        factura_tmp = request.session.get('factura_tmp')
+        cliente_new_pwd = request.session.get('cliente_nuevo_pwd')
+
+        # La venta queda confirmada en BD al volver (transacción propia)
+        venta = registrar_venta(request, pago)
 
         # limpiar carrito
-        if "carrito" in request.session:
-            del request.session["carrito"]
-
-        if "factura_tmp" in request.session:
-            del request.session["factura_tmp"]
+        for clave in ("carrito", "factura_tmp", "mp_pref", "cliente_nuevo_pwd"):
+            request.session.pop(clave, None)
 
         request.session['carrito_total'] = 0
-        
+
         request.session.modified = True
 
-        return render(request, "catalogo/pago_exito.html", {"venta": venta})
-
+    except IntegrityError:
+        # Dos solicitudes con el mismo pago a la vez: ya quedó registrado por la otra
+        existente = TblVenta.objects.filter(venta_pago_id=payment_id).first()
+        if existente:
+            return render(request, "catalogo/pago_exito.html", {"venta": existente, "correo_enviado": True})
+        return _error_pago(request, "No se pudo registrar la venta." + aviso_pago)
     except Exception as e:
         print("Error registrando venta:", e)
-        return render(request, "catalogo/pago_error.html", {"error": str(e)})
+        return _error_pago(request, f"{e}.{aviso_pago}")
+
+    # Comprobante por correo: un fallo (p. ej. Brevo) no debe afectar la venta ya cobrada
+    correo_enviado = True
+    cliente = None
+    try:
+        cliente = TblCliente.objects.get(pk=cliente_id)
+        enviar_comprobante_venta(
+            venta, cliente, cliente_new_pwd,
+            factura_tmp.get('correo') if factura_tmp else None,   # solo en sesiones anteriores; el comprobante va al correo del cliente
+        )
+    except Exception:
+        correo_enviado = False
+        traceback.print_exc()
+
+    return render(request, "catalogo/pago_exito.html", {
+        "venta": venta,
+        "correo_enviado": correo_enviado,
+        # Si el correo falló, el cliente nuevo no recibiría su contraseña: se le muestra aquí (una sola vez)
+        "password_nuevo": None if correo_enviado else cliente_new_pwd,
+        "cliente_doc": None if correo_enviado else (cliente.cliente_nrodocumento if cliente and cliente_new_pwd else None),
+    })
     
 
 def pago_error(request):
