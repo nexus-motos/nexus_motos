@@ -366,322 +366,345 @@ if (checkFactura) {
   });
 }
 
-// ==== NO LOGUEADO: modal cliente + factura opcional ====
-const modalClienteEl = document.getElementById('modalCliente');
-const modalCliente = modalClienteEl ? new bootstrap.Modal(modalClienteEl) : null;
-const formCliente = document.getElementById('form-cliente');
+// ==== SIN SESIÓN: ventana "Ingresa a tu cuenta" (Ya tengo cuenta / Soy nuevo) ====
+// Para comprar hay que tener sesión: quien ya es cliente inicia sesión y quien es nuevo crea su cuenta aquí mismo.
+const modalCuentaEl = document.getElementById('modalCuenta');
+const modalCuenta = modalCuentaEl ? new bootstrap.Modal(modalCuentaEl) : null;
+const formIngreso = document.getElementById('form-ingreso');
+const btnIngresar = document.getElementById('btn-ingresar');
+const formCliente = document.getElementById('form-cliente');   // pestaña "Soy nuevo"
 const btnSaveCliente = document.getElementById('save-cliente');
-const btnCancelCliente = document.getElementById('cancel-cliente');
 const tipoDocEl = document.getElementById('tipo_doc');
 const numDocEl = document.getElementById('num_doc');
 const estadoDocEl = document.getElementById('estado-doc');
 const TEXTO_AYUDA_DOC = '8 dígitos para DNI, 12 para CE.';
-const checkFacturaNL = document.getElementById('check-factura-nl');
-const facturaNLSec = document.getElementById('factura-nl-fields');
+const PASSWORD_MIN = 8;
 
-// Estado de la búsqueda del documento (modal de visitantes)
-let clienteExistente = false;     // el documento ya es de un cliente registrado: sus datos vienen del servidor y no se editan
+// Estado de las validaciones de "Soy nuevo"
 let ultimoDocConsultado = '';     // "TIPO:número" ya consultado, para no repetir la consulta al salir del campo
-let datosAutocompletados = false; // hay datos puestos por la búsqueda (cliente existente o Factiliza): se borran si cambia el documento
+let datosAutocompletados = false; // hay datos puestos por Factiliza: se borran si cambia el documento
+let documentoRegistrado = false;  // el documento ya tiene cuenta: debe iniciar sesión
+let correoRepetido = false;       // el correo ya pertenece a otra cuenta
+let telefonoRepetido = false;     // el teléfono ya pertenece a otra cuenta
 
-if (checkFacturaNL && facturaNLSec) {
-  checkFacturaNL.addEventListener('change', () => {
-    if (checkFacturaNL.checked) {
-      facturaNLSec.style.display = 'block';
-    } else {
-      facturaNLSec.style.display = 'none';
-      // limpiar campos de factura al desmarcar
-      facturaNLSec.querySelectorAll('input').forEach(i => i.value = '');
-      limpiarEstadoRuc(facturaNLSec);
-    }
-    evaluateClienteForm();
-  });
-
-  // El RUC autocompleta razón social y dirección (Factiliza)
-  enlazarRuc(facturaNLSec.querySelector('[name="ruc"]'), facturaNLSec.querySelector('[name="razon_social"]'),
-             facturaNLSec.querySelector('[name="direccion_factura"]'), facturaNLSec.querySelector('.estado-ruc'),
-             evaluateClienteForm);
+function validateDoc(tipo, nro) {
+  if (!onlyDigits.test(nro || '')) return false;
+  if (tipo === 'DNI') return String(nro).length === 8;
+  if (tipo === 'CE') return String(nro).length === 12;
+  return false;
 }
 
-  function validateDoc(tipo, nro) {
-    if (!onlyDigits.test(nro || '')) return false;
-    if (tipo === 'DNI') return String(nro).length === 8;
-    if (tipo === 'CE') return String(nro).length === 12;
-    return false;
+function evaluateClienteForm() {
+  if (!formCliente) return;
+  const fd = Object.fromEntries(new FormData(formCliente).entries());
+  // Documento, correo y teléfono deben ser nuevos
+  let ok = validateDoc(fd.tipo_documento, fd.documento) && !documentoRegistrado && !correoRepetido && !telefonoRepetido;
+  // Datos base
+  ok = ok && fd.nombre && fd.paterno && fd.materno && emailRegex.test(fd.correo || '');
+  ok = ok && fd.telefono && fd.direccion && fd.nacimiento && fd.sexo;
+  // Contraseña elegida por el cliente
+  ok = ok && (fd.password || '').length >= PASSWORD_MIN && fd.password === fd.password2;
+  if (btnSaveCliente) btnSaveCliente.disabled = !ok;
+}
+
+function evaluateIngresoForm() {
+  if (!formIngreso) return;
+  const fd = Object.fromEntries(new FormData(formIngreso).entries());
+  btnIngresar.disabled = !(onlyDigits.test(fd.documento || '') && (fd.password || '').length > 0);
+}
+
+// Aviso bajo "Confirmar contraseña"
+function actualizarEstadoPassword() {
+  const el = document.getElementById('estado-pass');
+  if (!el || !formCliente) return;
+  const p1 = formCliente.elements.password.value, p2 = formCliente.elements.password2.value;
+  let texto = '', clase = '';
+  if (p1 && p1.length < PASSWORD_MIN) { texto = `Mínimo ${PASSWORD_MIN} caracteres.`; clase = 'text-danger'; }
+  else if (p2 && p1 !== p2) { texto = 'Las contraseñas no coinciden.'; clase = 'text-danger'; }
+  el.textContent = texto;
+  el.className = 'form-text ' + clase;
+}
+
+function avisarYRecargar(titulo, texto) {
+  return Swal.fire({
+    title: titulo, text: texto, icon: 'success', confirmButtonText: 'Continuar',
+    allowOutsideClick: false, allowEscapeKey: false
+  }).then(() => window.location.reload());
+}
+
+// Mostrar / ocultar contraseña
+document.querySelectorAll('.toggle-pass').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.target);
+    const mostrar = input.type === 'password';
+    input.type = mostrar ? 'text' : 'password';
+    btn.querySelector('i').className = mostrar ? 'bx bx-hide' : 'bx bx-show';
+  });
+});
+
+
+if (modalCuentaEl) {
+  const formDato = (name) => formCliente.querySelector(`[name="${name}"]`);
+  const CAMPOS_FACTILIZA = ['nombre', 'paterno', 'materno', 'direccion'];   // los que puede poner Factiliza
+  const CAMPOS_DNI = ['nombre', 'paterno', 'materno'];                       // los que quedan bloqueados
+
+  // Correo y teléfono no pueden pertenecer a otra cuenta
+  const duplicados = {
+    correo: { el: formDato('correo'), fb: document.getElementById('fb-correo'),
+              msg: 'Este correo ya está registrado con otra cuenta.', marcar: (v) => { correoRepetido = v; } },
+    telefono: { el: formDato('telefono'), fb: document.getElementById('fb-telefono'),
+                msg: 'Este teléfono ya está registrado con otra cuenta.', marcar: (v) => { telefonoRepetido = v; } },
+  };
+
+  function limpiarDuplicado(campo) {
+    const d = duplicados[campo];
+    d.marcar(false);
+    d.el.classList.remove('is-invalid');
+    d.fb.textContent = '';
   }
 
-  function evaluateClienteForm() {
-    if (!formCliente) return;
-    const fd = Object.fromEntries(new FormData(formCliente).entries());
-    // Documento
-    let ok = validateDoc(fd.tipo_documento, fd.documento);
-    // Datos base
-    ok = ok && fd.nombre && fd.paterno && fd.materno && emailRegex.test(fd.correo || '');
-    ok = ok && fd.telefono && fd.direccion && fd.nacimiento && fd.sexo;
-    
-    // Si factura NL activo, validar
-    if (checkFacturaNL && checkFacturaNL.checked) {
-      const f = {
-        ruc: fd.ruc,
-        razon_social: fd.razon_social,
-        direccion: fd.direccion_factura
-      };
-      ok = ok && validateFacturaFields(f);
-    }
-    if (btnSaveCliente) btnSaveCliente.disabled = !ok;
-  }
-
-  if (formCliente) {
-    formCliente.addEventListener('input', evaluateClienteForm);
-  }
-
-
-  if (numDocEl) {
-    // función que ajusta maxlength
-    function actualizarMaxLength() {
-      if (tipoDocEl.value === "DNI") {
-        numDocEl.maxLength = 8;
-      } else if (tipoDocEl.value === "CE") {
-        numDocEl.maxLength = 12;
+  async function validarDuplicado(campo) {
+    const d = duplicados[campo];
+    const valor = d.el.value.trim();
+    if (!valor || (campo === 'correo' && !emailRegex.test(valor))) return;
+    try {
+      const res = await fetch(`/catalogo/carrito/cliente/validar/?${campo}=${encodeURIComponent(valor)}`);
+      const js = await res.json();
+      if (d.el.value.trim() !== valor) return;   // cambió mientras consultaba
+      if (js[campo]) {
+        d.marcar(true);
+        d.fb.textContent = d.msg;
+        d.el.classList.add('is-invalid');
       }
-      // cortar si el usuario pegó más de lo permitido
-      numDocEl.value = numDocEl.value.slice(0, numDocEl.maxLength);
-    }
-
-    // Al cargar la página, establecer maxlength inicial
-    actualizarMaxLength();
-
-    const CAMPOS_DATOS = ['nombre','paterno','materno','correo','telefono','direccion','nacimiento','sexo'];
-    const CAMPOS_DNI = ['nombre','paterno','materno'];   // los que Factiliza completa y quedan bloqueados
-
-    function setEstadoDoc(mensaje, clase) {
-      if (!estadoDocEl) return;
-      estadoDocEl.textContent = mensaje;
-      estadoDocEl.className = 'form-text ' + (clase || '');
-    }
-
-    function bloquearNombres(bloquear) {
-      CAMPOS_DNI.forEach(name => {
-        const el = formCliente.querySelector(`[name="${name}"]`);
-        if (!el) return;
-        el.classList.toggle('input-readonly', bloquear);
-        if (bloquear) el.setAttribute('readonly', 'readonly'); else el.removeAttribute('readonly');
-      });
-    }
-
-    // Si ya había datos puestos por una búsqueda y el documento cambia, se borran y se desbloquea todo
-    function reiniciarDatosDocumento() {
-      ultimoDocConsultado = '';
-      clienteExistente = false;
-      if (datosAutocompletados) {
-        CAMPOS_DATOS.forEach(name => {
-          const el = formCliente.querySelector(`[name="${name}"]`);
-          if (el) el.value = '';
-        });
-        datosAutocompletados = false;
-      }
-      setReadonly(formCliente, false);
-      setEstadoDoc(TEXTO_AYUDA_DOC, '');
+    } catch (e) {
+      console.error(e);
+    } finally {
       evaluateClienteForm();
     }
+  }
 
-    // DNI nuevo (no es cliente): Factiliza completa nombre, apellidos y dirección; nombre y apellidos quedan bloqueados
-    async function autocompletarDni(dni) {
-      setEstadoDoc('Consultando DNI…', 'text-muted');
-      try {
-        const res = await fetch(`/catalogo/registro/consultar-dni/?dni=${encodeURIComponent(dni)}`);
-        const js = await res.json();
-        if (numDocEl.value.trim() !== dni) return;   // el usuario cambió el documento mientras tanto
-        if (js.success && js.nombres) {
-          const set = (name, val) => {
-            const el = formCliente.querySelector(`[name="${name}"]`);
-            if (el) el.value = val || '';
-          };
-          set('nombre', js.nombres);
-          set('paterno', js.apellido_paterno);
-          set('materno', js.apellido_materno);
-          if (js.direccion) set('direccion', js.direccion);
-          bloquearNombres(true);
-          datosAutocompletados = true;
-          setEstadoDoc('Datos encontrados. Completa los demás campos.', 'text-success');
-        } else {
-          setEstadoDoc(js.error || 'No encontramos ese DNI. Completa tus datos.', 'text-danger');
-        }
-      } catch (e) {
-        console.error(e);
-        setEstadoDoc('No pudimos consultar el DNI. Completa tus datos manualmente.', 'text-danger');
-      }
+  // Ajusta el largo máximo del documento según el tipo
+  function actualizarMaxLength() {
+    numDocEl.maxLength = tipoDocEl.value === 'CE' ? 12 : 8;
+    numDocEl.value = numDocEl.value.slice(0, numDocEl.maxLength);   // por si pegó más de lo permitido
+  }
+  actualizarMaxLength();
+
+  function setEstadoDoc(mensaje, clase) {
+    estadoDocEl.textContent = mensaje;
+    estadoDocEl.className = 'form-text ' + (clase || '');
+  }
+
+  // Lleva a la pestaña "Ya tengo cuenta" con el documento ya escrito
+  function irAIngreso(doc) {
+    bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-ingreso-btn')).show();
+    if (formIngreso && doc) {
+      formIngreso.elements.documento.value = doc;
+      evaluateIngresoForm();
+      formIngreso.elements.password.focus();
     }
+  }
 
-    // Cuando cambie el tipo de documento
-    tipoDocEl.addEventListener('change', () => {
-      actualizarMaxLength();
-      reiniciarDatosDocumento();
+  function avisarDocumentoRegistrado() {
+    estadoDocEl.className = 'form-text text-danger';
+    estadoDocEl.innerHTML = 'Este documento ya está registrado. <a href="#" id="ir-ingreso">Inicia sesión aquí</a>.';
+    document.getElementById('ir-ingreso').addEventListener('click', (e) => {
+      e.preventDefault();
+      irAIngreso(numDocEl.value.trim());
     });
+  }
 
-    // Validar que solo escriba números; al completar el documento se busca solo (sin esperar a salir del campo)
-    numDocEl.addEventListener('input', () => {
-      numDocEl.value = numDocEl.value.replace(/\D/g, ''); // solo números
-      numDocEl.classList.remove('is-invalid');
-      if (validateDoc(tipoDocEl.value, numDocEl.value.trim())) {
-        buscarDocumento();
-      } else if (ultimoDocConsultado) {
-        reiniciarDatosDocumento();   // editó un documento ya consultado: ya no corresponden los datos
+  function bloquearNombres(bloquear) {
+    CAMPOS_DNI.forEach(name => {
+      const el = formDato(name);
+      el.classList.toggle('input-readonly', bloquear);
+      if (bloquear) el.setAttribute('readonly', 'readonly'); else el.removeAttribute('readonly');
+    });
+  }
+
+  // Si el documento cambia, se borran los datos que había puesto Factiliza y se desbloquea todo
+  function reiniciarDatosDocumento() {
+    ultimoDocConsultado = '';
+    documentoRegistrado = false;
+    numDocEl.classList.remove('is-invalid');
+    if (datosAutocompletados) {
+      CAMPOS_FACTILIZA.forEach(name => { formDato(name).value = ''; });
+      datosAutocompletados = false;
+    }
+    bloquearNombres(false);
+    setEstadoDoc(TEXTO_AYUDA_DOC, '');
+    evaluateClienteForm();
+  }
+
+  // DNI nuevo: Factiliza completa nombre, apellidos y dirección; nombre y apellidos quedan bloqueados
+  async function autocompletarDni(dni) {
+    setEstadoDoc('Consultando DNI…', 'text-muted');
+    try {
+      const res = await fetch(`/catalogo/registro/consultar-dni/?dni=${encodeURIComponent(dni)}`);
+      const js = await res.json();
+      if (numDocEl.value.trim() !== dni) return;   // el usuario cambió el documento mientras tanto
+      if (js.success && js.nombres) {
+        formDato('nombre').value = js.nombres || '';
+        formDato('paterno').value = js.apellido_paterno || '';
+        formDato('materno').value = js.apellido_materno || '';
+        if (js.direccion) formDato('direccion').value = js.direccion;
+        bloquearNombres(true);
+        datosAutocompletados = true;
+        setEstadoDoc('Datos encontrados. Completa los demás campos.', 'text-success');
+      } else {
+        setEstadoDoc(js.error || 'No encontramos ese DNI. Completa tus datos.', 'text-danger');
       }
-    });
-    const telEl = formCliente.querySelector(`[name="telefono"]`);
-    telEl.addEventListener('input', () => {
-      telEl.value = telEl.value.replace(/\D/g, ''); // solo números
-    });
+    } catch (e) {
+      console.error(e);
+      setEstadoDoc('No pudimos consultar el DNI. Completa tus datos manualmente.', 'text-danger');
+    }
+  }
 
-    // Buscar el documento: primero entre los clientes registrados; si no está y es DNI, en Factiliza.
-    // Se ejecuta al completar el número y al salir del campo (no repite si el documento es el mismo).
-    async function buscarDocumento() {
-      const tipo = tipoDocEl.value;
-      const doc = numDocEl.value.trim();
+  // Verifica el documento: si ya tiene cuenta debe iniciar sesión; si es nuevo y es DNI, Factiliza completa los datos.
+  // Se ejecuta al completar el número y al salir del campo (no repite si el documento es el mismo).
+  async function buscarDocumento() {
+    const tipo = tipoDocEl.value;
+    const doc = numDocEl.value.trim();
 
-      // resetear estilo
-      numDocEl.classList.remove('is-invalid');
+    numDocEl.classList.remove('is-invalid');
+    if (doc && !validateDoc(tipo, doc)) {   // no cumple el largo -> marcar error
+      numDocEl.classList.add('is-invalid');
+      return;
+    }
+    if (!validateDoc(tipo, doc)) return;    // vacío -> salir
 
-      // si no cumple -> marcar error
-      if (doc && !validateDoc(tipo, doc)) {
+    const clave = `${tipo}:${doc}`;
+    if (clave === ultimoDocConsultado) return;   // ya consultado
+    ultimoDocConsultado = clave;
+    documentoRegistrado = false;
+    setEstadoDoc('Verificando documento…', 'text-muted');
+
+    try {
+      const res = await fetch(`/catalogo/carrito/cliente/validar/?tipo=${encodeURIComponent(tipo)}&documento=${encodeURIComponent(doc)}`);
+      const js = await res.json();
+      if (numDocEl.value.trim() !== doc) return;   // cambió mientras consultaba
+      if (js.documento) {
+        documentoRegistrado = true;
         numDocEl.classList.add('is-invalid');
-        return; // no seguir si no es válido
+        avisarDocumentoRegistrado();
+      } else if (tipo === 'DNI') {
+        await autocompletarDni(doc);               // CE: se llena a mano
+      } else {
+        setEstadoDoc(TEXTO_AYUDA_DOC, '');
       }
-
-      if (!validateDoc(tipo, doc)) return; // si está vacío o inválido, salir
-
-      const clave = `${tipo}:${doc}`;
-      if (clave === ultimoDocConsultado) return;   // ya consultado
-      ultimoDocConsultado = clave;
-
-      mostrarSpinner();
-      //inicializamos valores
-      CAMPOS_DATOS.forEach(name => {
-        const el = formCliente.querySelector(`[name="${name}"]`);
-        if (el) { el.value = ''; }
-      });
-      setReadonly(formCliente, false);
-      clienteExistente = false;
-      datosAutocompletados = false;
-      setEstadoDoc(TEXTO_AYUDA_DOC, '');
-
-      try {
-        const url = `/catalogo/carrito/cliente/buscar/?tipo=${encodeURIComponent(tipo)}&doc=${encodeURIComponent(doc)}`;
-        const res = await fetch(url, { headers: { 'X-CSRFToken': CSRF_TOKEN }});
-        const js = await res.json();
-        if (js.exists) {
-          // autocompletar y bloquear
-          const map = js.data || {};
-          const set = (name, val) => {
-            const el = formCliente.querySelector(`[name="${name}"]`);
-            if (el) el.value = val || '';
-          };
-          set('nombre', map.cliente_nombre);
-          set('paterno', map.cliente_paterno);
-          set('materno', map.cliente_materno);
-          set('correo', map.cliente_email);
-          set('telefono', map.cliente_telefono);
-          set('direccion', map.cliente_direccion);
-          set('nacimiento', map.cliente_fechanac);
-          set('sexo', map.cliente_sexo);
-
-          // bloquear edición
-          setReadonly(formCliente, true);
-          // permitir editar solo “documento”, “tipo_documento” y checkbox factura
-          ['tipo_documento','documento'].forEach(name => {
-            const el = formCliente.querySelector(`[name="${name}"]`);
-            if (el) { el.classList.remove('input-readonly'); el.removeAttribute('readonly'); el.removeAttribute('disabled'); }
-          });
-          if (checkFacturaNL) { checkFacturaNL.classList.remove('input-readonly'); checkFacturaNL.removeAttribute('readonly'); checkFacturaNL.removeAttribute('disabled'); }
-          clienteExistente = true;
-          datosAutocompletados = true;
-          setEstadoDoc('Ya eres cliente: cargamos tus datos.', 'text-success');
-        } else {
-          // desbloquear para nuevo registro
-          setReadonly(formCliente, false);
-          if (tipo === 'DNI') await autocompletarDni(doc);   // CE: se llena a mano
-        }
-      } catch (e) {
-        console.error(e);
-      } finally {
-        ocultarSpinner();
-        evaluateClienteForm();
-      }
-    }
-    numDocEl.addEventListener('blur', buscarDocumento);
-  }
-
-  if (btnCancelCliente && modalCliente) {
-    btnCancelCliente.addEventListener('click', () => {
-      // limpiar y desbloquear todo
-      formCliente.reset();
-      setReadonly(formCliente, false);
-      clienteExistente = false;
+    } catch (e) {
+      console.error(e);
       ultimoDocConsultado = '';
-      datosAutocompletados = false;
-      if (estadoDocEl) { estadoDocEl.textContent = TEXTO_AYUDA_DOC; estadoDocEl.className = 'form-text'; }
-      if (checkFacturaNL) { checkFacturaNL.checked = false; facturaNLSec.style.display = 'none'; limpiarEstadoRuc(facturaNLSec); }
-    });
+      setEstadoDoc('No pudimos verificar el documento. Inténtalo de nuevo.', 'text-danger');
+    } finally {
+      evaluateClienteForm();
+    }
   }
 
-  if (btnSaveCliente) {
-    btnSaveCliente.addEventListener('click', async () => {
-      const fd = Object.fromEntries(new FormData(formCliente).entries());
-      // Si el cliente ya existía (lo encontró la búsqueda por documento) NO creamos; si no, creamos.
-      // No se deduce de si "nombre" está bloqueado: con el DNI de Factiliza también se bloquea el nombre.
-      const existed = clienteExistente;
+  formCliente.addEventListener('input', () => { actualizarEstadoPassword(); evaluateClienteForm(); });
 
-      mostrarSpinner();
-      try {
-        if (!existed) {
-          // Registrar cliente
-          const res = await fetch('/catalogo/carrito/cliente/registrar/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-            body: JSON.stringify(fd)
-          });
-          const js = await res.json();
-          if (!js.success) throw new Error(js.message || 'No se pudo registrar el cliente');
-        }
-        // Si pidió factura dentro del modal NL, guardamos en sesión
-        if (checkFacturaNL && checkFacturaNL.checked) {
-          const factura = {
-            ruc: fd.ruc,
-            razon_social: fd.razon_social,
-            direccion: fd.direccion_factura
-          };
-          if (!validateFacturaFields(factura)) throw new Error('Datos de factura inválidos');
-          const fRes = await fetch('/catalogo/carrito/factura/set/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-            body: JSON.stringify({ ruc: factura.ruc })   // razón social y dirección las vuelve a consultar el servidor
-          });
-          const fj = await fRes.json();
-          if (!fj.success) throw new Error(fj.message || 'No se pudo guardar la factura');
-        } else {
-          await fetch('/catalogo/carrito/factura/clear/', { method: 'POST', headers: { 'X-CSRFToken': CSRF_TOKEN } });
-        }
+  // Cuando cambie el tipo de documento
+  tipoDocEl.addEventListener('change', () => {
+    actualizarMaxLength();
+    reiniciarDatosDocumento();
+  });
 
-        // cerrar modal y lanzar Mercado Pago (reutiliza handler actual)
-        modalCliente.hide();
+  // Solo números; al completar el documento se verifica solo (sin esperar a salir del campo)
+  numDocEl.addEventListener('input', () => {
+    numDocEl.value = numDocEl.value.replace(/\D/g, '');
+    numDocEl.classList.remove('is-invalid');
+    if (validateDoc(tipoDocEl.value, numDocEl.value.trim())) {
+      buscarDocumento();
+    } else if (ultimoDocConsultado) {
+      reiniciarDatosDocumento();   // editó un documento ya consultado: ya no corresponden los datos
+    }
+  });
+  numDocEl.addEventListener('blur', buscarDocumento);
 
-        // Disparar exactamente tu flujo actual de MP:
-        await iniciarCheckoutMP();
-      } catch (e) {
-        console.error(e);
-        Swal.fire({
-            title: 'Error',
-            text: e.message || 'Ocurrió un error',
-            icon: 'error',
-            allowOutsideClick: false,
-            allowEscapeKey: false
-        });
-      } finally {
-        ocultarSpinner();
-      }
-    });
-  }
+  // Teléfono: solo números, y no puede estar en otra cuenta
+  duplicados.telefono.el.addEventListener('input', () => {
+    duplicados.telefono.el.value = duplicados.telefono.el.value.replace(/\D/g, '');
+    limpiarDuplicado('telefono');
+  });
+  duplicados.telefono.el.addEventListener('blur', () => validarDuplicado('telefono'));
+
+  // Correo: no puede estar en otra cuenta
+  duplicados.correo.el.addEventListener('input', () => limpiarDuplicado('correo'));
+  duplicados.correo.el.addEventListener('blur', () => validarDuplicado('correo'));
+
+  // Al cerrar la ventana se limpian los dos formularios
+  modalCuentaEl.addEventListener('hidden.bs.modal', () => {
+    formCliente.reset();
+    setReadonly(formCliente, false);
+    formIngreso.reset();
+    ultimoDocConsultado = '';
+    datosAutocompletados = false;
+    documentoRegistrado = false;
+    limpiarDuplicado('correo');
+    limpiarDuplicado('telefono');
+    numDocEl.classList.remove('is-invalid');
+    setEstadoDoc(TEXTO_AYUDA_DOC, '');
+    document.getElementById('error-ingreso').textContent = '';
+    document.getElementById('error-registro').textContent = '';
+    actualizarEstadoPassword();
+    evaluateClienteForm();
+    evaluateIngresoForm();
+  });
+
+  // ---- Ya tengo cuenta: iniciar sesión ----
+  formIngreso.addEventListener('input', evaluateIngresoForm);
+  formIngreso.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!btnIngresar.disabled) btnIngresar.click();
+    }
+  });
+  btnIngresar.addEventListener('click', async () => {
+    const fd = Object.fromEntries(new FormData(formIngreso).entries());
+    const error = document.getElementById('error-ingreso');
+    error.textContent = '';
+    btnIngresar.disabled = true;
+    try {
+      const res = await fetch('/catalogo/carrito/cuenta/ingresar/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ documento: fd.documento, password: fd.password })
+      });
+      const js = await res.json().catch(() => ({}));
+      if (!js.success) throw new Error(js.message || 'No se pudo iniciar sesión. Inténtalo de nuevo.');
+      // Cuenta con contraseña temporal (altas anteriores): debe cambiarla antes de comprar
+      if (js.cambiar_pwd) { window.location.href = js.url_cambiar; return; }
+      await avisarYRecargar('Sesión iniciada', 'Ya puedes continuar con tu compra.');
+    } catch (e) {
+      error.textContent = e.message;
+      evaluateIngresoForm();
+    }
+  });
+
+  // ---- Soy nuevo: crear la cuenta (queda con la sesión iniciada) ----
+  btnSaveCliente.addEventListener('click', async () => {
+    const fd = Object.fromEntries(new FormData(formCliente).entries());
+    const error = document.getElementById('error-registro');
+    error.textContent = '';
+    btnSaveCliente.disabled = true;
+    mostrarSpinner();
+    try {
+      const res = await fetch('/catalogo/carrito/cuenta/registrar/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify(fd)
+      });
+      const js = await res.json().catch(() => ({}));
+      if (!js.success) throw new Error(js.message || 'No se pudo crear la cuenta. Inténtalo de nuevo.');
+      ocultarSpinner();
+      await avisarYRecargar('Cuenta creada', 'Ya iniciaste sesión. Revisa tu carrito y continúa con tu compra.');
+    } catch (e) {
+      ocultarSpinner();
+      error.textContent = e.message;
+      evaluateClienteForm();
+    }
+  });
+}
 
 async function iniciarCheckoutMP() {
   try {
@@ -692,6 +715,13 @@ async function iniciarCheckoutMP() {
       headers: { 'X-CSRFToken': CSRF_TOKEN }
     });
     const data = await res.json();
+
+    // La sesión caducó (o nunca se inició): el servidor exige cuenta para pagar
+    if (res.status === 401 && modalCuenta) {
+      window.IS_AUTH = false;
+      modalCuenta.show();
+      return;
+    }
 
     const mp = new MercadoPago(window.MP_PUBLIC_KEY, { locale: 'es-PE' });
     mp.checkout({
@@ -756,10 +786,10 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // 2. Si no autenticado → abrir modal cliente
-      if (!window.IS_AUTH && modalCliente) {
+      // 2. Si no autenticado → abrir la ventana para iniciar sesión o crear la cuenta
+      if (!window.IS_AUTH && modalCuenta) {
         e.preventDefault();
-        modalCliente.show();
+        modalCuenta.show();
         return;
       }
 

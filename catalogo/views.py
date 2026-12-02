@@ -8,8 +8,9 @@ from tienda.variantes import orden_talla, resolver_variante, descontar_stock
 from tienda.models import TblOpcion, TblImagen, TblProductoImagen
 from django.db.models import Q, Sum
 from django.db import transaction, connection
-from django.contrib.auth import update_session_auth_hash, logout, get_user_model
+from django.contrib.auth import update_session_auth_hash, logout, get_user_model, authenticate, login
 from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
@@ -315,6 +316,11 @@ def registro_cliente(request):
         hoy = timezone.localdate()
         if fecha_nac > hoy or fecha_nac < hoy.replace(year=hoy.year - 110, day=min(hoy.day, 28)):
             return JsonResponse({'error': 'Ingresa una fecha de nacimiento válida.'}, status=400)
+
+        # Documento, correo y teléfono no pueden pertenecer a otra cuenta
+        duplicado = _duplicados_cliente(tipo_documento, documento, correo, telefono)
+        if duplicado:
+            return JsonResponse({'error': duplicado}, status=409)
 
         try:
             # Obtener tipo de usuario y cargo predeterminado para clientes
@@ -1222,48 +1228,119 @@ def factura_clear(request: HttpRequest):
     request.session.modified = True
     return _ok()
 
-# ---------- CLIENTE: BUSCAR POR DOCUMENTO ----------
-def cliente_buscar(request: HttpRequest):
-    tipo = request.GET.get('tipo') or ''
-    doc = (request.GET.get('doc') or '').strip()
-    if not tipo or not doc:
-        return JsonResponse({'exists': False})
+# ---------- CUENTA DEL CLIENTE: para comprar hay que iniciar sesión (o crear la cuenta antes) ----------
+def _documento_registrado(tipo, doc):
+    """El documento ya es de un cliente o de un usuario (incluye al personal: `username` es el documento y es único)."""
+    return (TblCliente.objects.filter(cliente_tipodocumento=tipo, cliente_nrodocumento=doc).exists()
+            or TblUsuario.objects.filter(Q(username=doc) | Q(usuario_nrodocumento=doc)).exists())
+
+
+def _correo_registrado(correo):
+    """El correo (sin distinguir mayúsculas) ya está en un cliente o en un usuario: repetido rompería `recuperar_cuenta`."""
+    return (TblCliente.objects.filter(cliente_email__iexact=correo).exists()
+            or TblUsuario.objects.filter(Q(usuario_email__iexact=correo) | Q(email__iexact=correo)).exists())
+
+
+def _telefono_registrado(telefono):
+    return TblCliente.objects.filter(cliente_telefono=telefono).exists()   # tbl_usuario no guarda teléfono
+
+
+def _duplicados_cliente(tipo, doc, correo, telefono):
+    """Mensaje del primer dato que ya pertenece a otra cuenta, o None si el cliente es nuevo."""
+    if _documento_registrado(tipo, doc):
+        return 'Este documento ya está registrado. Inicia sesión con tu cuenta.'
+    if correo and _correo_registrado(correo):
+        return 'Este correo ya está registrado con otra cuenta.'
+    if telefono and _telefono_registrado(telefono):
+        return 'Este teléfono ya está registrado con otra cuenta.'
+    return None
+
+
+def _cliente_actual(request):
+    """El cliente de la sesión iniciada (None si no hay sesión o es una cuenta del personal). La compra se hace siempre a nombre
+    de este cliente; no se confía en ningún id guardado antes en la sesión."""
+    if not request.user.is_authenticated:
+        return None
+    return TblCliente.objects.filter(usuario=request.user).first()
+
+
+def _abrir_sesion_cliente(request, user, cliente):
+    """Inicia la sesión del cliente igual que `login_view` (id de usuario y cliente en la sesión)."""
+    login(request, user)
+    request.session['id'] = user.id
+    request.session['cliente_id'] = cliente.cliente_id
+
+
+def _errores_password(password, usuario):
+    """Mensajes en español si la contraseña no pasa los validadores de Django (largo, común, solo números, parecida a los datos)."""
+    textos = {
+        'password_too_short': 'La contraseña debe tener al menos 8 caracteres.',
+        'password_too_common': 'Esa contraseña es muy común; elige otra.',
+        'password_entirely_numeric': 'La contraseña no puede ser solo números.',
+        'password_too_similar': 'La contraseña se parece demasiado a tus datos.',
+    }
     try:
-        cli = TblCliente.objects.filter(
-            cliente_tipodocumento=tipo,
-            cliente_nrodocumento=doc
-        ).first()
-        if not cli:
-            return JsonResponse({'exists': False})
-        data = {
-            'cliente_nombre': cli.cliente_nombre or '',
-            'cliente_paterno': cli.cliente_paterno or '',
-            'cliente_materno': cli.cliente_materno or '',
-            'cliente_email': cli.cliente_email or '',
-            'cliente_telefono': cli.cliente_telefono or '',
-            'cliente_direccion': cli.cliente_direccion or '',
-            'cliente_fechanac': cli.cliente_fechanac.isoformat() if cli.cliente_fechanac else '',
-            'cliente_sexo': cli.cliente_sexo or '',
-        }
-        # Guardar en sesión el id del cliente encontrado
-        request.session['cliente_id'] = cli.cliente_id
-        request.session.modified = True
-        
-        return JsonResponse({'exists': True, 'data': data})
-    except Exception as e:
-        return JsonResponse({'exists': False, 'error': str(e)}, status=500)
+        validate_password(password, user=usuario)
+    except ValidationError as e:
+        return ' '.join(textos.get(err.code, 'La contraseña no es válida.') for err in e.error_list)
+    return None
 
-# ---------- CLIENTE: REGISTRAR SI NO EXISTE ----------
-def _gen_password(n=8):
-    return ''.join(random.choices(string.ascii_letters + string.digits, k=n))
 
-@transaction.atomic
-def cliente_registrar(request: HttpRequest):
-    if request.method != 'POST':
-        return _bad('Método no permitido', 405)
+def cliente_validar(request):
+    """Avisa mientras el visitante escribe si su documento, correo o teléfono ya pertenecen a una cuenta (formulario "Soy nuevo").
+    Público y con límite por IP: revela si un dato está registrado."""
+    if _consultas_excedidas(request, 'cliente_validar', 60):
+        return JsonResponse({'error': 'Demasiadas consultas. Inténtalo más tarde.'}, status=429)
+    tipo = (request.GET.get('tipo') or 'DNI').strip()
+    doc = (request.GET.get('documento') or '').strip()
+    correo = (request.GET.get('correo') or '').strip()
+    telefono = (request.GET.get('telefono') or '').strip()
+    respuesta = {}
+    if doc:
+        respuesta['documento'] = _documento_registrado(tipo, doc)
+    if correo:
+        respuesta['correo'] = _correo_registrado(correo)
+    if telefono:
+        respuesta['telefono'] = _telefono_registrado(telefono)
+    return JsonResponse(respuesta)
+
+
+@require_POST
+def cuenta_ingresar(request):
+    """Inicia sesión desde el carrito (documento + contraseña). Solo cuentas de cliente activas."""
+    if _consultas_excedidas(request, 'cuenta_ingresar', 15):   # por hora y por IP
+        return _bad('Demasiados intentos. Inténtalo más tarde.', 429)
+    data = _json_body(request)
+    doc = (data.get('documento') or '').strip()
+    password = data.get('password') or ''
+    if not doc or not password:
+        return _bad('Ingresa tu documento y tu contraseña.')
+
+    user = authenticate(request, username=doc, password=password)
+    if user is None:
+        registrado = TblUsuario.objects.filter(username=doc).first()
+        # authenticate() rechaza a los inactivos: se avisa solo si la contraseña es correcta
+        if registrado and not registrado.is_active and registrado.check_password(password):
+            return _bad('Tu cuenta está inactiva. Contacta al administrador.', 403)
+        return _bad('Documento o contraseña incorrectos.', 401)
+    if user.tipo_usuario.tipo_usuario_descrip.lower() != 'cliente':
+        return _bad('Esa cuenta es del personal. Para comprar usa una cuenta de cliente.', 403)
+    cliente = TblCliente.objects.filter(usuario=user).first()
+    if cliente is None:
+        return _bad('No encontramos tu ficha de cliente. Contacta al administrador.', 403)
+
+    _abrir_sesion_cliente(request, user, cliente)
+    # Las cuentas creadas antes como invitado entran con una contraseña temporal que debe cambiarse
+    return _ok({'cambiar_pwd': bool(user.usuario_cambiopwd), 'url_cambiar': reverse('cambiar_contrasena')})
+
+
+@require_POST
+def cuenta_registrar(request):
+    """Crea la cuenta de un cliente nuevo desde el carrito (con la contraseña que él elige) y deja la sesión iniciada."""
+    if _consultas_excedidas(request, 'cuenta_registrar', 20):   # por hora y por IP
+        return _bad('Demasiados intentos. Inténtalo más tarde.', 429)
     data = _json_body(request)
 
-    # Validaciones básicas
     tipo = (data.get('tipo_documento') or '').strip()
     doc = (data.get('documento') or '').strip()
     nombre = (data.get('nombre') or '').strip()
@@ -1274,70 +1351,83 @@ def cliente_registrar(request: HttpRequest):
     direccion = (data.get('direccion') or '').strip()
     nacimiento = (data.get('nacimiento') or '').strip()
     sexo = (data.get('sexo') or '').strip()
+    password = data.get('password') or ''
+    password2 = data.get('password2') or ''
 
-    if tipo not in ('DNI','CE'):
+    if tipo not in ('DNI', 'CE'):
         return _bad('Tipo de documento inválido')
-    if not doc.isdigit() or (tipo=='DNI' and len(doc)!=8) or (tipo=='CE' and len(doc)!=12):
+    if not doc.isdigit() or (tipo == 'DNI' and len(doc) != 8) or (tipo == 'CE' and len(doc) != 12):
         return _bad('Número de documento inválido')
     try:
         validate_email(correo)
     except ValidationError:
         return _bad('Correo inválido')
-    for campo, val in [('nombre',nombre),('paterno',paterno),('materno',materno),('telefono',telefono),('direccion',direccion),('sexo',sexo)]:
+    if not telefono.isdigit():
+        return _bad('Ingresa un teléfono válido (solo números).')
+    for campo, val in [('nombre', nombre), ('paterno', paterno), ('materno', materno), ('dirección', direccion), ('sexo', sexo)]:
         if not val:
-            return _bad(f'Campo {campo} es obligatorio')
+            return _bad(f'El campo {campo} es obligatorio')
+    # La fecha de nacimiento no puede ser futura ni de hace más de 110 años
+    try:
+        fecha_nac = datetime.date.fromisoformat(nacimiento)
+    except ValueError:
+        return _bad('Ingresa una fecha de nacimiento válida.')
+    hoy = timezone.localdate()
+    if fecha_nac > hoy or fecha_nac < hoy.replace(year=hoy.year - 110, day=min(hoy.day, 28)):
+        return _bad('Ingresa una fecha de nacimiento válida.')
 
-    # Si ya existe cliente por doc, devolvemos OK (no crear)
-    existe = TblCliente.objects.filter(cliente_tipodocumento=tipo, cliente_nrodocumento=doc).exists()
-    if existe:
-        return _ok({'existed': True})
+    duplicado = _duplicados_cliente(tipo, doc, correo, telefono)
+    if duplicado:
+        return _bad(duplicado, 409)
 
-    # Crear usuario + cliente (usando tu lógica)
+    if password != password2:
+        return _bad('Las contraseñas no coinciden.')
+    error_password = _errores_password(password, TblUsuario(username=doc, first_name=nombre, last_name=paterno, email=correo))
+    if error_password:
+        return _bad(error_password)
+
     try:
         tipo_cliente = TblTipoUsuario.objects.get(tipo_usuario_descrip__iexact='cliente')
         cargo_nulo = TblCargo.objects.get(cargo_emp_descrip__iexact='Sin_cargo')
-    except Exception as e:
-        return _bad('No se pudo obtener tipo de usuario/cargo')
+    except Exception:
+        return _bad('No se pudo obtener tipo de usuario/cargo', 500)
 
-    password_plano = _gen_password()
-    nuevo_usuario = TblUsuario.objects.create(
-        usuario_tipodocumento=tipo,
-        usuario_nrodocumento=doc,
-        usuario_nombre=nombre,
-        usuario_paterno=paterno,
-        usuario_materno=materno,
-        usuario_direccion=direccion,
-        usuario_fechanac=nacimiento or None,
-        usuario_sexo=sexo,
-        usuario_email=correo,
-        usuario_cambiopwd=True,
-        cargo=cargo_nulo,
-        tipo_usuario=tipo_cliente,
-        username=doc,
-        password=make_password(password_plano)
-    )
+    with transaction.atomic():
+        nuevo_usuario = TblUsuario.objects.create(
+            usuario_tipodocumento=tipo,
+            usuario_nrodocumento=doc,
+            usuario_nombre=nombre,
+            usuario_paterno=paterno,
+            usuario_materno=materno,
+            usuario_direccion=direccion,
+            usuario_fechanac=fecha_nac,
+            usuario_sexo=sexo,
+            usuario_email=correo,
+            usuario_cambiopwd=False,   # la contraseña la eligió él
+            cargo=cargo_nulo,
+            tipo_usuario=tipo_cliente,
+            username=doc,
+            password=make_password(password)
+        )
+        nuevo_cliente = TblCliente.objects.create(
+            cliente_tipodocumento=tipo,
+            cliente_nrodocumento=doc,
+            cliente_nombre=nombre,
+            cliente_paterno=paterno,
+            cliente_materno=materno,
+            cliente_fechanac=fecha_nac,
+            cliente_telefono=telefono,
+            cliente_email=correo,
+            cliente_sexo=sexo,
+            cliente_direccion=direccion,
+            usuario=nuevo_usuario
+        )
 
-    nuevo_cliente = TblCliente.objects.create(
-        cliente_tipodocumento=tipo,
-        cliente_nrodocumento=doc,
-        cliente_nombre=nombre,
-        cliente_paterno=paterno,
-        cliente_materno=materno,
-        cliente_fechanac=nacimiento or None,
-        cliente_telefono=telefono,
-        cliente_email=correo,
-        cliente_sexo=sexo,
-        cliente_direccion=direccion,
-        usuario=nuevo_usuario
-    )
-
-    # Guardamos para luego avisar en email tras el pago
-    request.session['cliente_nuevo_pwd'] = password_plano
-    # Guardar en sesión el id del cliente recién creado
-    request.session['cliente_id'] = nuevo_cliente.cliente_id
-    request.session.modified = True
-
-    return _ok({'existed': False})
+    user = authenticate(request, username=doc, password=password)
+    if user is None:
+        return _bad('Tu cuenta se creó, pero no pudimos iniciar la sesión. Ingresa con tu documento y contraseña.', 500)
+    _abrir_sesion_cliente(request, user, nuevo_cliente)
+    return _ok()
 
 def numero_a_letras(numero):
     parte_entera = int(numero)
@@ -1358,20 +1448,17 @@ def registrar_venta(request, pago=None):
         request.session['carrito'] = carrito
         request.session.modified = True
 
-    cliente_id = request.session.get('cliente_id')
     factura_tmp = request.session.get('factura_tmp')
 
     if not carrito:
         raise ValueError("El carrito está vacío, no se puede registrar la venta")
 
-    if not cliente_id:
-        raise ValueError("No se encontró cliente en sesión")
-    
-    try:
-        cliente = TblCliente.objects.get(pk=cliente_id)
-    except TblCliente.DoesNotExist:
-        raise ValueError("Cliente no encontrado")
-    
+    # La venta es siempre del cliente con sesión iniciada (no de un id guardado antes en la sesión)
+    cliente = _cliente_actual(request)
+    if cliente is None:
+        raise ValueError("Inicia sesión con tu cuenta de cliente para registrar la compra")
+    cliente_id = cliente.cliente_id
+
     # calcular totales
     subtotal = sum(float(item['precio']) * item['cantidad'] for item in carrito.values()) # incluye IGV
     igv = 18
@@ -1531,7 +1618,7 @@ def registrar_venta(request, pago=None):
     return venta
 
 
-def enviar_comprobante_venta(venta, cliente, cliente_new_pwd=None, email_fact_tmp=None):
+def enviar_comprobante_venta(venta, cliente, email_fact_tmp=None):
     """Genera el PDF del comprobante y lo envía por correo. Lanza excepción si algo falla."""
     det_venta = TblDetVenta.objects.filter(venta=venta).select_related('prod', 'prod_var')
     total_letras = numero_a_letras(venta.venta_total)
@@ -1560,7 +1647,6 @@ def enviar_comprobante_venta(venta, cliente, cliente_new_pwd=None, email_fact_tm
             subject=f"Confirmación de compra #{venta.venta_nro_documento}",
             message=(
                 f"Gracias por su compra,\n"
-                f"{'Tu usuario es: ' + cliente.cliente_nrodocumento + ' y tu contraseña: ' + cliente_new_pwd + '\n' if cliente_new_pwd else ''}"
                 f"adjuntamos su comprobante."
             ),
             recipient_list=emails,
@@ -1578,6 +1664,11 @@ def enviar_comprobante_venta(venta, cliente, cliente_new_pwd=None, email_fact_tm
 
 def crear_preferencia(request):
     if request.method == "POST":
+        # Para pagar hay que tener sesión de cliente (la pantalla ya lo pide; aquí se exige en el servidor)
+        cliente = _cliente_actual(request)
+        if cliente is None:
+            return JsonResponse({"error": "Inicia sesión para continuar con tu compra.", "login_required": True}, status=401)
+        request.session["cliente_id"] = cliente.cliente_id
         try:
             # SDK Mercado Pago
             sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
@@ -1709,17 +1800,20 @@ def pago_exito(request):
         print(f"Pago {payment_id} no coincide con el carrito: pago={pago['monto']} pref={total_pref} carrito={total_carrito}")
         return _error_pago(request, "El pago no coincide con el carrito de esta sesión." + aviso_pago)
 
+    # La compra se registra solo con la sesión del cliente iniciada (si caducó, no se pierde el pago: queda el aviso con su N°)
+    cliente = _cliente_actual(request)
+    if cliente is None:
+        return _error_pago(request, "Tu sesión expiró. Inicia sesión con tu cuenta para registrar la compra." + aviso_pago)
+
     try:
         # Datos de la sesión que el comprobante necesita (antes de limpiarla)
-        cliente_id = request.session.get('cliente_id')
         factura_tmp = request.session.get('factura_tmp')
-        cliente_new_pwd = request.session.get('cliente_nuevo_pwd')
 
         # La venta queda confirmada en BD al volver (transacción propia)
         venta = registrar_venta(request, pago)
 
         # limpiar carrito
-        for clave in ("carrito", "factura_tmp", "mp_pref", "cliente_nuevo_pwd"):
+        for clave in ("carrito", "factura_tmp", "mp_pref"):
             request.session.pop(clave, None)
 
         request.session['carrito_total'] = 0
@@ -1738,11 +1832,9 @@ def pago_exito(request):
 
     # Comprobante por correo: un fallo (p. ej. Brevo) no debe afectar la venta ya cobrada
     correo_enviado = True
-    cliente = None
     try:
-        cliente = TblCliente.objects.get(pk=cliente_id)
         enviar_comprobante_venta(
-            venta, cliente, cliente_new_pwd,
+            venta, cliente,
             factura_tmp.get('correo') if factura_tmp else None,   # solo en sesiones anteriores; el comprobante va al correo del cliente
         )
     except Exception:
@@ -1752,9 +1844,6 @@ def pago_exito(request):
     return render(request, "catalogo/pago_exito.html", {
         "venta": venta,
         "correo_enviado": correo_enviado,
-        # Si el correo falló, el cliente nuevo no recibiría su contraseña: se le muestra aquí (una sola vez)
-        "password_nuevo": None if correo_enviado else cliente_new_pwd,
-        "cliente_doc": None if correo_enviado else (cliente.cliente_nrodocumento if cliente and cliente_new_pwd else None),
     })
     
 
